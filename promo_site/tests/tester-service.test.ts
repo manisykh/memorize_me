@@ -27,10 +27,15 @@ test("release states, extra recruitment, confirmed perks and real download URL",
   for (const [index, releaseStatus] of ["recruiting", "testing", "reviewing", "released"].entries()) {
     const config = getReleaseConfig({ RELEASE_STATUS: releaseStatus, NEXT_PUBLIC_GOOGLE_PLAY_URL: "https://play.google.com/store/apps/details?id=com.test.app" });
     assert.equal(releasePresentation(config).stage, index);
-    assert.equal(config.acceptingTesters, releaseStatus === "recruiting");
+    assert.equal(config.acceptingTesters, releaseStatus === "recruiting" || releaseStatus === "testing");
   }
   assert.equal(getReleaseConfig({ RELEASE_STATUS: "released" }).releaseStatus, "reviewing");
   assert.equal(getReleaseConfig({ RELEASE_STATUS: "testing", ACCEPTING_TESTERS: "true" }).acceptingTesters, true);
+  const current = getReleaseConfig({});
+  assert.equal(current.releaseStatus, "testing");
+  assert.equal(releasePresentation(current).stage, 1);
+  assert.equal(releasePresentation(current).primary, "테스터 신청하기");
+  assert.doesNotMatch(releasePresentation(current).label, /모집/);
   assert.equal(getReleaseConfig({ TESTER_BENEFIT_TEXT: "unconfirmed" }).testerBenefitConfirmed, false);
   assert.equal(getReleaseConfig({}).testerBenefitConfirmed, true);
   assert.equal(getReleaseConfig({}).testerBenefitText, confirmedTesterBenefitText);
@@ -39,8 +44,23 @@ test("release states, extra recruitment, confirmed perks and real download URL",
   assert.match(confirmedTesterBenefitText, /자체 API로 제공하는 AI 기능은 이 혜택에 포함되지 않습니다/);
   assert.equal(getReleaseConfig({ TESTER_BENEFIT_CONFIRMED: "false" }).testerBenefitConfirmed, false);
   assert.equal(getReleaseConfig({}).privacyConfirmed, true);
-  assert.match(releasePresentation(getReleaseConfig({ ACCEPTING_TESTERS: "false" })).label, /모집 마감/);
+  assert.match(releasePresentation(getReleaseConfig({ RELEASE_STATUS: "recruiting", ACCEPTING_TESTERS: "false" })).label, /모집 마감/);
 });
+
+test("closed testing keeps the public application API open unless explicitly paused", async () => {
+  for (const releaseStatus of [undefined, "testing"]) {
+    const f = fixture({ RELEASE_STATUS: releaseStatus });
+    const response = await f.handle(new Request("https://site.test/api/tester-applications?view=config"));
+    const { config } = await response.json();
+    assert.equal(config.releaseStatus, "testing");
+    assert.equal(config.acceptingTesters, true);
+    assert.equal((await f.handle(f.request())).status, 200);
+  }
+  const paused = fixture({ RELEASE_STATUS: "testing", ACCEPTING_TESTERS: "false" });
+  assert.equal((await paused.handle(paused.request())).status, 409);
+  assert.equal(paused.data.size, 0);
+});
+
 test("approved minimal policy defaults retain the existing contact, pause switch and invalid configuration guard", () => {
   const config = getReleaseConfig({});
   assert.equal(config.supportEmail, testerPrivacyDefaults.supportEmail);

@@ -30,7 +30,7 @@ export function TestingSection({ config, onOpen }: { config: ReleaseConfig; onOp
       <div className={styles.sectionHeading}>
         <p className={styles.kicker}>{config.releaseStatus === "released" ? "Google Play 정식 출시" : "출시 전 사전 체험"}</p>
         <h1 id="testing-title">{config.releaseStatus === "released" ? <>이제 Google Play에서<br />Memorize Me를 만나보세요.</> : <>정식 출시 전,<br />Memorize Me를 만나보세요.</>}</h1>
-        <p className={testing.intro}>{config.releaseStatus === "released" ? "테스트에 함께해 주셔서 감사합니다. 나만의 단어장으로 학습과 복습을 시작하세요." : config.acceptingTesters ? "더 나은 단어 학습 경험을 만들기 위해 비공개 테스터를 모집합니다. 나만의 단어장으로 먼저 학습하고, 느낀 점과 개선 의견을 들려주세요." : "현재 테스터 모집은 종료되었습니다. 테스트와 개선을 진행하고 있으며, 출시 소식을 받아보실 수 있습니다."}</p>
+        <p className={testing.intro}>{config.releaseStatus === "released" ? "테스트에 함께해 주셔서 감사합니다. 나만의 단어장으로 학습과 복습을 시작하세요." : config.acceptingTesters ? config.releaseStatus === "testing" ? "현재 비공개 테스트 중입니다. 테스터 신청은 계속 받고 있습니다. 사용 경험과 개선 의견을 들려주세요." : "더 나은 단어 학습 경험을 만들기 위해 비공개 테스터를 모집합니다. 나만의 단어장으로 먼저 학습하고, 느낀 점과 개선 의견을 들려주세요." : "현재 테스터 모집은 종료되었습니다. 테스트와 개선을 진행하고 있으며, 출시 소식을 받아보실 수 있습니다."}</p>
       </div>
       <div className={testing.actions}><ReleaseAction config={config} onOpen={onOpen} /><a className={testing.inlineLink} href="#testing-faq">테스트 FAQ</a></div>
       {config.releaseStatus !== "released" ? <>

@@ -46,8 +46,7 @@ class _HomeScreenState extends State<HomeScreen> {
       backgroundColor: theme.scaffoldBackgroundColor,
       body: SafeArea(
         child: CustomScrollView(
-          // TEMP_RECORDING_OVERSCROLL_DISABLED: 녹화 중 가장자리 반동 제거.
-          physics: const ClampingScrollPhysics(),
+          physics: const BouncingScrollPhysics(),
           slivers: [
             SliverAppBar(
               backgroundColor: palette.surface.withValues(

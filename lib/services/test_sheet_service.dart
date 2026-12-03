@@ -9,6 +9,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:intl/intl.dart';
 import 'package:open_filex/open_filex.dart';
+import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
@@ -17,6 +18,7 @@ import 'package:share_plus/share_plus.dart';
 import '../models/ai_quiz_model.dart';
 import '../models/word_model.dart';
 import '../providers/settings_provider.dart';
+import 'ai_quiz_pdf.dart';
 import 'sentence_completion_matcher.dart';
 
 enum PdfExportType { questionsOnly, withAnswers }
@@ -713,93 +715,50 @@ class TestSheetService {
     required PdfExportType exportType,
     required bool share,
   }) async {
-    final font = pw.Font.ttf(
-      await rootBundle.load("assets/fonts/NotoSansKR-Regular.ttf"),
+    final parts = splitAiQuizPdfParts(questions);
+    final regularFont = await rootBundle.load(
+      'assets/fonts/NotoSansKR-Regular.ttf',
     );
-    final boldFont = pw.Font.ttf(
-      await rootBundle.load("assets/fonts/NotoSansKR-Bold.ttf"),
-    );
-
-    const int questionsPerPdf = 40;
-    final List<List<AiQuestion>> questionChunks = [];
-    List<AiQuestion> currentChunk = [];
-    int currentChunkQuestionCount = 0;
-
-    for (final question in questions) {
-      int questionBlockSize =
-          (question.type == 'reading_section' && question.questions != null)
-              ? question.questions!.length
-              : 1;
-
-      if (currentChunk.isNotEmpty &&
-          (currentChunkQuestionCount + questionBlockSize > questionsPerPdf)) {
-        questionChunks.add(currentChunk);
-        currentChunk = [];
-        currentChunkQuestionCount = 0;
-      }
-
-      currentChunk.add(question);
-      currentChunkQuestionCount += questionBlockSize;
-    }
-
-    if (currentChunk.isNotEmpty) {
-      questionChunks.add(currentChunk);
-    }
-
-    final totalParts = questionChunks.length;
-    final List<String> fileNames = [];
-    final List<Uint8List> fileBytes = [];
-
-    for (int i = 0; i < totalParts; i++) {
-      final chunk = questionChunks[i];
-      final partNumber = i + 1;
-      final docTitle =
-          totalParts > 1 ? '$title ($partNumber/$totalParts)' : title;
-      final baseFileName = docTitle.replaceAll(RegExp(r'[\\/:*?"<>|]'), '_');
-
-      if (exportType == PdfExportType.withAnswers) {
-        final questionsBytes = await _generateSingleAiPdf(
-          docTitle,
-          chunk,
-          font,
-          boldFont,
-          isAnswerSheet: false,
-        );
-        final answersBytes = await _generateSingleAiPdf(
-          '$docTitle - 정답',
-          chunk,
-          font,
-          boldFont,
-          isAnswerSheet: true,
-        );
-        fileNames.add('$baseFileName.pdf');
-        fileBytes.add(questionsBytes);
-        fileNames.add('${baseFileName}_answers.pdf');
-        fileBytes.add(answersBytes);
-      } else {
-        final questionsBytes = await _generateSingleAiPdf(
-          docTitle,
-          chunk,
-          font,
-          boldFont,
-          isAnswerSheet: false,
-        );
-        fileNames.add('$baseFileName.pdf');
-        fileBytes.add(questionsBytes);
+    final boldFont = await rootBundle.load('assets/fonts/NotoSansKR-Bold.ttf');
+    final parent =
+        share
+            ? await getTemporaryDirectory()
+            : await getApplicationDocumentsDirectory();
+    final directory = await Directory(
+      p.join(parent.path, 'ai-pdf-${DateTime.now().microsecondsSinceEpoch}'),
+    ).create(recursive: true);
+    final files = <XFile>[];
+    final exportTitle = title.trim().isEmpty ? 'AI 퀴즈' : title.trim();
+    for (var index = 0; index < parts.length; index++) {
+      final partTitle =
+          parts.length > 1
+              ? '$exportTitle (${index + 1}/${parts.length})'
+              : exportTitle;
+      final generated = await compute(
+        generateAiQuizPdfPart,
+        AiQuizPdfRequest(
+          title: partTitle,
+          part: parts[index],
+          regularFont: regularFont,
+          boldFont: boldFont,
+          includeAnswers: exportType == PdfExportType.withAnswers,
+        ),
+        debugLabel: 'ai-quiz-pdf',
+      );
+      // Save each completed part before generating the next one, instead of
+      // retaining every merged quiz PDF (and font buffer) in memory together.
+      for (final generatedFile in generated) {
+        final file = File(p.join(directory.path, generatedFile.name));
+        await file.writeAsBytes(generatedFile.bytes);
+        files.add(XFile(file.path, mimeType: 'application/pdf'));
       }
     }
-
     if (share) {
-      await _shareFiles(fileNames, fileBytes, title);
+      await SharePlus.instance.share(
+        ShareParams(files: files, text: exportTitle),
+      );
     } else {
-      final directory = await getApplicationDocumentsDirectory();
-      for (int i = 0; i < fileNames.length; i++) {
-        await _saveFileToPath(
-          '${directory.path}/${fileNames[i]}',
-          fileBytes[i],
-        );
-      }
-      OpenFilex.open('${directory.path}/${fileNames.first}');
+      await OpenFilex.open(files.first.path);
     }
   }
 
@@ -821,205 +780,6 @@ class TestSheetService {
       final fullPath = '$directory/$fileName';
       await _saveFileToPath(fullPath, bytes);
       OpenFilex.open(fullPath);
-    }
-  }
-
-  Future<Uint8List> _generateSingleAiPdf(
-    String docTitle,
-    List<AiQuestion> questions,
-    pw.Font font,
-    pw.Font boldFont, {
-    required bool isAnswerSheet,
-  }) async {
-    final pdf = pw.Document();
-    pdf.addPage(
-      pw.MultiPage(
-        pageFormat: PdfPageFormat.a4,
-        theme: pw.ThemeData.withFont(base: font, bold: boldFont),
-        header:
-            (context) => pw.Header(
-              child: pw.Text(
-                docTitle,
-                style: pw.TextStyle(
-                  fontWeight: pw.FontWeight.bold,
-                  fontSize: 20,
-                ),
-              ),
-            ),
-        build: (context) {
-          final List<pw.Widget> widgets = [];
-          int questionCounter = 0;
-          for (final q in questions) {
-            widgets.add(
-              pw.Table(
-                children: [
-                  pw.TableRow(
-                    children: [
-                      _buildAiQuizItem(
-                        q,
-                        questionCounter,
-                        isAnswerSheet: isAnswerSheet,
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            );
-            widgets.add(pw.Divider(height: 20, color: PdfColors.grey400));
-            if (q.type == 'reading_section' && q.questions != null) {
-              questionCounter += q.questions!.length;
-            } else {
-              questionCounter++;
-            }
-          }
-          return widgets;
-        },
-      ),
-    );
-    return pdf.save();
-  }
-
-  pw.Widget _buildAiQuizItem(
-    AiQuestion q,
-    int questionCounterOffset, {
-    required bool isAnswerSheet,
-  }) {
-    int questionCounter = questionCounterOffset;
-
-    if (q.type == 'reading_section') {
-      return pw.Column(
-        crossAxisAlignment: pw.CrossAxisAlignment.start,
-        children: [
-          if (q.passage != null)
-            pw.Container(
-              padding: const pw.EdgeInsets.all(12),
-              decoration: pw.BoxDecoration(
-                border: pw.Border.all(color: PdfColors.grey300),
-                borderRadius: const pw.BorderRadius.all(pw.Radius.circular(4)),
-              ),
-              child: pw.Text(q.passage!),
-            ),
-          pw.SizedBox(height: 12),
-          ...?q.questions?.map((subQ) {
-            questionCounter++;
-            return pw.Column(
-              crossAxisAlignment: pw.CrossAxisAlignment.start,
-              children: [
-                pw.Text(
-                  '$questionCounter. ${subQ.question}',
-                  style: pw.TextStyle(fontWeight: pw.FontWeight.bold),
-                ),
-                pw.SizedBox(height: 8),
-                pw.Column(
-                  crossAxisAlignment: pw.CrossAxisAlignment.start,
-                  children:
-                      subQ.options.asMap().entries.map((optEntry) {
-                        final isCorrect = optEntry.value == subQ.answer;
-                        return pw.Row(
-                          children: [
-                            pw.Text('${optEntry.key + 1}) ${optEntry.value}'),
-                            if (isAnswerSheet && isCorrect)
-                              pw.Padding(
-                                padding: const pw.EdgeInsets.only(left: 8),
-                                child: pw.Text(
-                                  '(정답)',
-                                  style: pw.TextStyle(
-                                    color: PdfColors.red,
-                                    fontWeight: pw.FontWeight.bold,
-                                  ),
-                                ),
-                              ),
-                          ],
-                        );
-                      }).toList(),
-                ),
-                if (isAnswerSheet &&
-                    subQ.explanation != null &&
-                    subQ.explanation!.isNotEmpty)
-                  pw.Padding(
-                    padding: const pw.EdgeInsets.only(top: 4, left: 12),
-                    child: pw.Text(
-                      '└ 해설: ${subQ.explanation}',
-                      style: const pw.TextStyle(
-                        color: PdfColors.blueGrey,
-                        fontSize: 9,
-                      ),
-                    ),
-                  ),
-                if (!isAnswerSheet)
-                  pw.Container(
-                    padding: const pw.EdgeInsets.only(top: 8),
-                    child: pw.Text('정답: ________________'),
-                  ),
-                pw.SizedBox(height: 12),
-              ],
-            );
-          }),
-        ],
-      );
-    } else {
-      questionCounter++;
-      return pw.Column(
-        crossAxisAlignment: pw.CrossAxisAlignment.start,
-        children: [
-          if (q.script != null)
-            pw.Text(
-              '듣기 지문: ${q.script!}',
-              style: const pw.TextStyle(color: PdfColors.grey600),
-            ),
-          if (q.question != null) ...[
-            pw.SizedBox(height: 8),
-            pw.Text(
-              '$questionCounter. ${q.question!}',
-              style: pw.TextStyle(fontWeight: pw.FontWeight.bold),
-            ),
-          ],
-          if (q.options != null) ...[
-            pw.SizedBox(height: 8),
-            pw.Column(
-              crossAxisAlignment: pw.CrossAxisAlignment.start,
-              children:
-                  q.options!.asMap().entries.map((entry) {
-                    final isCorrect = entry.value == q.answer;
-                    return pw.Row(
-                      children: [
-                        pw.Text('${entry.key + 1}) ${entry.value}'),
-                        if (isAnswerSheet && isCorrect)
-                          pw.Padding(
-                            padding: const pw.EdgeInsets.only(left: 8),
-                            child: pw.Text(
-                              '(정답)',
-                              style: pw.TextStyle(
-                                color: PdfColors.red,
-                                fontWeight: pw.FontWeight.bold,
-                              ),
-                            ),
-                          ),
-                      ],
-                    );
-                  }).toList(),
-            ),
-          ],
-          if (isAnswerSheet &&
-              q.explanation != null &&
-              q.explanation!.isNotEmpty)
-            pw.Padding(
-              padding: const pw.EdgeInsets.only(top: 4, left: 12),
-              child: pw.Text(
-                '└ 해설: ${q.explanation}',
-                style: const pw.TextStyle(
-                  color: PdfColors.blueGrey,
-                  fontSize: 9,
-                ),
-              ),
-            ),
-          if (!isAnswerSheet && q.question != null)
-            pw.Container(
-              padding: const pw.EdgeInsets.only(top: 8),
-              child: pw.Text('정답: ________________'),
-            ),
-        ],
-      );
     }
   }
 

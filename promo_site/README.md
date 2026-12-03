@@ -15,6 +15,11 @@ The deployable page source is kept in `app/page.tsx`, `app/layout.tsx`, and
 
 ## Release configuration
 
+The current default is closed testing (`testing`), with tester applications open.
+If Netlify already defines `RELEASE_STATUS` or `ACCEPTING_TESTERS`, set them to
+`testing` and `true` in both **Builds and Functions** scopes, then redeploy.
+The homepage, testing roadmap, and application API share `lib/site-release.ts`.
+
 Before deploying, copy `.env.example` to the deployment environment and set
 `NEXT_PUBLIC_SUPPORT_EMAIL` to a public support address monitored by the app
 operator. This address is shown on `/account-deletion` so users who cannot open

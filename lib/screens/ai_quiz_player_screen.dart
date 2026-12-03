@@ -170,6 +170,7 @@ class _AiQuizPlayerScreenState extends State<AiQuizPlayerScreen> {
   }
 
   Future<void> _handlePdfExport(TestSheetService service) async {
+    if (_isExporting || !mounted) return;
     setState(() => _isExporting = true);
     try {
       await service.exportAiQuizAsPdf(

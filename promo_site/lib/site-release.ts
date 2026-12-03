@@ -29,7 +29,8 @@ export const testerPrivacyDefaults = {
 
 export function getReleaseConfig(env: Environment = process.env): ReleaseConfig {
   const candidate = env.RELEASE_STATUS;
-  let releaseStatus: ReleaseStatus = releaseStatuses.includes(candidate as ReleaseStatus) ? candidate as ReleaseStatus : "recruiting";
+  // 비공개 테스트가 시작된 이후에도 추가 참여 신청은 계속 받습니다.
+  let releaseStatus: ReleaseStatus = releaseStatuses.includes(candidate as ReleaseStatus) ? candidate as ReleaseStatus : "testing";
   const rawPlayUrl = env.NEXT_PUBLIC_GOOGLE_PLAY_URL?.trim() || "";
   let playStoreUrl: string | null = null;
   try {
@@ -46,7 +47,7 @@ export function getReleaseConfig(env: Environment = process.env): ReleaseConfig 
   const testerBenefitConfirmed = env.TESTER_BENEFIT_CONFIRMED === "true" || (env.TESTER_BENEFIT_CONFIRMED === undefined && testerBenefitText === confirmedTesterBenefitText);
   return {
     releaseStatus,
-    acceptingTesters: releaseStatus !== "released" && (env.ACCEPTING_TESTERS === "true" || (env.ACCEPTING_TESTERS === undefined && releaseStatus === "recruiting")),
+    acceptingTesters: releaseStatus !== "released" && (env.ACCEPTING_TESTERS === "true" || (env.ACCEPTING_TESTERS === undefined && (releaseStatus === "recruiting" || releaseStatus === "testing"))),
     minimumParticipationDays: Number.isInteger(minimum) && minimum > 0 ? minimum : 14,
     testerBenefitConfirmed,
     testerBenefitText,
@@ -63,12 +64,12 @@ export function getReleaseConfig(env: Environment = process.env): ReleaseConfig 
 export function releasePresentation(config: ReleaseConfig) {
   const labels: Record<ReleaseStatus, string> = {
     recruiting: "Android · 비공개 테스터 모집 중",
-    testing: "Android · 비공개 테스트 진행 중",
+    testing: "Android · 비공개 테스트 중",
     reviewing: "Google Play 출시 승인 및 심사 진행 중",
     released: "Google Play 정식 출시",
   };
   return {
-    label: config.releaseStatus === "recruiting" && !config.acceptingTesters ? "Android · 비공개 테스터 모집 마감" : config.acceptingTesters && config.releaseStatus !== "recruiting" ? `${labels[config.releaseStatus]} · 테스터 추가 모집` : labels[config.releaseStatus],
+    label: config.releaseStatus === "recruiting" && !config.acceptingTesters ? "Android · 비공개 테스터 모집 마감" : config.acceptingTesters && config.releaseStatus === "reviewing" ? `${labels[config.releaseStatus]} · 테스터 추가 모집` : labels[config.releaseStatus],
     primary: config.releaseStatus === "released" ? "Google Play에서 다운로드" : config.acceptingTesters ? "테스터 신청하기" : "출시 알림 받기",
     stage: releaseStatuses.indexOf(config.releaseStatus),
   };

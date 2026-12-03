@@ -2778,8 +2778,7 @@ class _WordbookStatusPagerState extends State<_WordbookStatusPager> {
         controller: _pageController,
         padEnds: false,
         clipBehavior: Clip.hardEdge,
-        // TEMP_RECORDING_OVERSCROLL_DISABLED: 녹화 중 가장자리 반동 제거.
-        physics: const ClampingScrollPhysics(),
+        physics: const BouncingScrollPhysics(),
         itemBuilder: (context, index) {
           final wordbook = widget.wordbooks[index % widget.wordbooks.length];
           return Padding(
@@ -5009,11 +5008,6 @@ class _AiBetaSummaryCard extends StatelessWidget {
     final theme = Theme.of(context);
     final identity = MemorizeIdentity.of(theme);
     final isDark = theme.brightness == Brightness.dark;
-    final aiSettings = context.watch<AiSettingsProvider>();
-    final fallbackText =
-        aiSettings.autoFallbackEnabled
-            ? '자동 대체 사용 시 여러 AI 제공자에 순차 요청될 수 있습니다.'
-            : '현재 선택한 AI 제공자에만 요청됩니다.';
 
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 15, 16, 15),
@@ -5050,7 +5044,7 @@ class _AiBetaSummaryCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'AI 생성은 개인 API를 사용하는 베타 기능입니다',
+                  'AI 생성은 베타 기능입니다',
                   style: theme.textTheme.titleSmall?.copyWith(
                     color: identity.ink,
                     fontWeight: FontWeight.w900,
@@ -5058,7 +5052,7 @@ class _AiBetaSummaryCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  '개인 API 키 등록이 필요하며 요청 내용은 선택한 제공업체로 전송됩니다. 무료 API·모델은 응답 지연, 시간 초과, 토큰·요청 한도가 있을 수 있으니 생성 결과를 학습 전에 확인해 주세요. $fallbackText',
+                  '사용자 개인 API 키로 예문과 문제를 생성하며, 요청 내용은 AI 제공업체로 전송됩니다.\n무료 API는 응답이 늦거나 사용 한도로 인해 오류가 발생할 수 있습니다.',
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: identity.mutedInk,
                     height: 1.42,

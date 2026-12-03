@@ -2,6 +2,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../providers/auth_provider.dart';
 import '../providers/entitlement_provider.dart';
@@ -31,6 +32,10 @@ class AppSettingsScreen extends StatefulWidget {
 
 class _AppSettingsScreenState extends State<AppSettingsScreen> {
   static const _recentSpreadsheetsKey = 'recent_google_spreadsheets';
+  static final _officialHomepageUri = Uri.https(
+    'memorizeme-app.netlify.app',
+    '/',
+  );
 
   bool _isAccountSettingsExpanded = false;
   bool _isDesignSettingsExpanded = false;
@@ -666,6 +671,20 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
     );
   }
 
+  Future<void> _openOfficialHomepage() async {
+    var opened = false;
+    try {
+      opened = await launchUrl(
+        _officialHomepageUri,
+        mode: LaunchMode.externalApplication,
+      );
+    } catch (_) {
+      // Show the same message if the platform cannot launch a browser.
+    }
+    if (!mounted || opened) return;
+    _showMessage('홈페이지를 열 수 없습니다. 잠시 후 다시 시도해 주세요.');
+  }
+
   Widget _buildGuideSettingsSection() {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
@@ -681,6 +700,15 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
                 () => Navigator.of(context).push(
                   MaterialPageRoute(builder: (_) => const StudyGuideScreen()),
                 ),
+          ),
+          const Divider(height: 1),
+          ListTile(
+            contentPadding: const EdgeInsets.symmetric(horizontal: 16.0),
+            leading: const Icon(CupertinoIcons.globe),
+            title: const Text('공식 홈페이지'),
+            subtitle: const Text('앱 소개와 사용 방법을 확인합니다.'),
+            trailing: const Icon(CupertinoIcons.arrow_up_right_square),
+            onTap: _openOfficialHomepage,
           ),
           const Divider(height: 1),
           ListTile(
