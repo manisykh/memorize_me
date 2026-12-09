@@ -978,10 +978,7 @@ class _AiGrammarQuizSetupScreenState extends State<AiGrammarQuizSetupScreen> {
 
     return Scaffold(
       backgroundColor: identity.canvas,
-      appBar: AppBar(
-        title: const Text('문법 문제 생성'),
-        leading: CloseButton(onPressed: () => Navigator.maybePop(context)),
-      ),
+      appBar: AppBar(title: const Text('문법 문제 생성')),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),

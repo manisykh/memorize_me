@@ -12,6 +12,7 @@ import '../models/grammar_curriculum.dart';
 import '../models/word_model.dart';
 import '../providers/ai_settings_provider.dart';
 import 'api_key_service.dart';
+import 'ai_model_service.dart';
 import 'ai_difficulty_profile.dart';
 import 'ai_quiz_validator.dart';
 import 'custom_api_exception.dart';
@@ -50,7 +51,16 @@ class AiService {
   static const Duration _requestTimeout = Duration(seconds: 45);
 
   final ApiKeyService _apiKeyService;
-  AiService(this._apiKeyService);
+  final AiModelService? modelService;
+  final AiSettingsProvider? settings;
+  final http.Client _client;
+  AiService(
+    this._apiKeyService, {
+    this.modelService,
+    this.settings,
+    http.Client? client,
+  }) : _client = client ?? http.Client();
+  void close() => _client.close();
 
   Future<String?> generateExampleSentence(
     String word,
@@ -316,6 +326,49 @@ Input: ${jsonEncode(input)}
         'AI 연결 테스트 응답 형식이 올바르지 않습니다.',
       );
     }
+  }
+
+  Future<AiRequestOption> connect({
+    required AiProvider provider,
+    required String apiKey,
+    required bool freeOnly,
+    bool automatic = true,
+    String modelName = '',
+    String? endpoint,
+  }) async {
+    final models = modelService;
+    if (models == null) throw StateError('모델 선택 서비스가 연결되지 않았습니다.');
+    final result = await models.run<void>(
+      provider: provider,
+      key: apiKey,
+      currentModel: modelName,
+      endpoint: endpoint,
+      automatic: automatic,
+      freeOnly: freeOnly,
+      connecting: true,
+      request: (option) async {
+        final response = await _sendPromptDirect(
+          provider: provider,
+          modelName: option.modelName,
+          apiKey: apiKey,
+          endpoint: endpoint,
+          prompt:
+              'Return exactly this JSON object and nothing else: {"ok":true}',
+          maxOutputTokens: 512,
+        );
+        try {
+          final decoded = jsonDecode(_cleanModelText(response ?? ''));
+          if (decoded is Map && decoded['ok'] == true) return;
+        } catch (_) {
+          /* 연결된 모델의 응답 형식도 확인해야 학습 요청 실패를 줄일 수 있습니다. */
+        }
+        throw CustomApiException(
+          'model_response_invalid',
+          '연결 응답 형식을 확인하지 못했습니다.',
+        );
+      },
+    );
+    return result.option;
   }
 
   Future<AiQuizResponse?> _generateValidatedQuizWithRepair({
@@ -654,7 +707,12 @@ Input: ${jsonEncode(input)}
         final value = await run(option);
         return AiFallbackResult<T>(
           value: value,
-          usedOption: option,
+          usedOption: AiRequestOption(
+            provider: option.provider,
+            modelName:
+                settings?.selectedModelFor(option.provider) ?? option.modelName,
+            endpoint: option.endpoint,
+          ),
           attempts: [...attempts, '${option.provider.shortLabel}: 성공'],
         );
       } on CustomApiException catch (e) {
@@ -694,6 +752,8 @@ Input: ${jsonEncode(input)}
       'anthropic_request_failed',
       'model_response_invalid',
       'model_request_failed',
+      'model_unavailable',
+      'model_selection_empty',
     }.contains(error.code);
   }
 
@@ -704,18 +764,84 @@ Input: ${jsonEncode(input)}
     required String prompt,
     String? endpoint,
   }) async {
+    final models = modelService;
+    final config = settings;
+    if (models == null || config == null) {
+      return _sendPromptDirect(
+        provider: provider,
+        modelName: modelName,
+        apiKey: apiKey,
+        prompt: prompt,
+        endpoint: endpoint,
+      );
+    }
+    await config.loadSettings();
+    final result = await models.run<String?>(
+      provider: provider,
+      key: apiKey,
+      currentModel: config.selectedModelFor(provider),
+      endpoint: endpoint,
+      automatic: config.usesAutomaticModel(provider),
+      freeOnly: config.wasAddedFromFreeSetup(provider),
+      request:
+          (option) => _sendPromptDirect(
+            provider: provider,
+            modelName: option.modelName,
+            apiKey: apiKey,
+            prompt: prompt,
+            endpoint: endpoint,
+          ),
+    );
+    await config.recordResolvedModel(provider, result.option.modelName);
+    return result.value;
+  }
+
+  Future<String?> _sendPromptDirect({
+    required AiProvider provider,
+    required String modelName,
+    required String apiKey,
+    required String prompt,
+    String? endpoint,
+    int? maxOutputTokens,
+  }) async {
     switch (provider) {
       case AiProvider.gemini:
-        final model = gemini.GenerativeModel(model: modelName, apiKey: apiKey);
-        final response = await model
-            .generateContent([gemini.Content.text(prompt)])
-            .timeout(_requestTimeout);
-        return response.text;
+        try {
+          final model = gemini.GenerativeModel(
+            model: modelName,
+            apiKey: apiKey,
+            httpClient: _client,
+            generationConfig:
+                maxOutputTokens == null
+                    ? null
+                    : gemini.GenerationConfig(maxOutputTokens: maxOutputTokens),
+          );
+          final response = await model
+              .generateContent([gemini.Content.text(prompt)])
+              .timeout(_requestTimeout);
+          return response.text;
+        } on gemini.InvalidApiKey {
+          throw CustomApiException('api_key_invalid', 'Gemini API 키를 확인해주세요.');
+        } on gemini.GenerativeAIException catch (e) {
+          if (AiModelService.isUnavailableResponse(404, e.message)) {
+            throw CustomApiException(
+              'model_unavailable',
+              '이 Gemini 모델은 더 이상 사용할 수 없습니다.',
+            );
+          }
+          final message = e.message.toLowerCase();
+          if (message.contains('quota') ||
+              message.contains('resource_exhausted')) {
+            throw CustomApiException('quota_exceeded', 'API 사용량 한도를 초과했습니다.');
+          }
+          rethrow;
+        }
       case AiProvider.anthropic:
         return _sendAnthropicPrompt(
           modelName: modelName,
           apiKey: apiKey,
           prompt: prompt,
+          maxOutputTokens: maxOutputTokens,
         );
       case AiProvider.openAI:
       case AiProvider.groq:
@@ -739,6 +865,7 @@ Input: ${jsonEncode(input)}
           apiKey: apiKey,
           prompt: prompt,
           endpoint: endpoint,
+          maxOutputTokens: maxOutputTokens,
         );
     }
   }
@@ -749,6 +876,7 @@ Input: ${jsonEncode(input)}
     required String apiKey,
     required String prompt,
     String? endpoint,
+    int? maxOutputTokens,
   }) async {
     final resolvedEndpoint =
         provider == AiProvider.customOpenAI
@@ -761,7 +889,7 @@ Input: ${jsonEncode(input)}
       );
     }
 
-    final response = await http
+    final response = await _client
         .post(
           Uri.parse(resolvedEndpoint),
           headers: {
@@ -778,13 +906,25 @@ Input: ${jsonEncode(input)}
               },
               {'role': 'user', 'content': prompt},
             ],
-            'temperature': 0.7,
+            // 최신 OpenAI 추론 모델은 temperature 지정을 지원하지 않을 수 있습니다.
+            if (provider != AiProvider.openAI) 'temperature': 0.7,
+            if (maxOutputTokens != null)
+              provider == AiProvider.openAI
+                      ? 'max_completion_tokens'
+                      : 'max_tokens':
+                  maxOutputTokens,
           }),
         )
         .timeout(_requestTimeout);
 
     if (response.statusCode < 200 || response.statusCode >= 300) {
       final body = utf8.decode(response.bodyBytes);
+      if (AiModelService.isUnavailableResponse(response.statusCode, body)) {
+        throw CustomApiException(
+          'model_unavailable',
+          '${provider.shortLabel}의 선택 모델을 사용할 수 없습니다.',
+        );
+      }
       if (response.statusCode == 401 || response.statusCode == 403) {
         throw CustomApiException(
           'api_key_invalid',
@@ -818,8 +958,9 @@ Input: ${jsonEncode(input)}
     required String modelName,
     required String apiKey,
     required String prompt,
+    int? maxOutputTokens,
   }) async {
-    final response = await http
+    final response = await _client
         .post(
           Uri.parse('https://api.anthropic.com/v1/messages'),
           headers: {
@@ -829,7 +970,7 @@ Input: ${jsonEncode(input)}
           },
           body: jsonEncode({
             'model': modelName,
-            'max_tokens': 4096,
+            'max_tokens': maxOutputTokens ?? 4096,
             'temperature': 0.7,
             'system':
                 'Return only valid JSON. Do not wrap the response in markdown.',
@@ -842,6 +983,12 @@ Input: ${jsonEncode(input)}
 
     if (response.statusCode < 200 || response.statusCode >= 300) {
       final body = utf8.decode(response.bodyBytes);
+      if (AiModelService.isUnavailableResponse(response.statusCode, body)) {
+        throw CustomApiException(
+          'model_unavailable',
+          '선택한 Claude 모델을 사용할 수 없습니다.',
+        );
+      }
       if (response.statusCode == 401 || response.statusCode == 403) {
         throw CustomApiException('api_key_invalid', 'Anthropic API 키를 확인해주세요.');
       }

@@ -9,6 +9,7 @@ import 'package:sqflite/sqflite.dart';
 import '../models/study_plan_model.dart';
 import '../models/word_model.dart';
 import '../models/wordbook_model.dart';
+import '../models/photo_import_job.dart';
 
 class DatabaseService {
   Database? _metaDb;
@@ -25,7 +26,7 @@ class DatabaseService {
     String path = p.join(documentsDirectory.path, "meta.db");
     return await openDatabase(
       path,
-      version: 6,
+      version: 7,
       onCreate: _createMetaDB,
       onUpgrade: _onUpgrade,
     );
@@ -41,6 +42,7 @@ class DatabaseService {
     await _createStudyPlansTable(db);
     await _addFlexiblePlanColumns(db);
     await _createStudyHistoryTables(db);
+    await _createPhotoImportDraft(db);
   }
 
   Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
@@ -76,6 +78,9 @@ class DatabaseService {
       case 6:
         await _addFlexiblePlanColumns(db);
         await _createStudyHistoryTables(db);
+        break;
+      case 7:
+        await _createPhotoImportDraft(db);
         break;
     }
   }
@@ -376,9 +381,10 @@ class DatabaseService {
     final path = p.join(documentsDirectory.path, dbFileName);
     return openDatabase(
       path,
-      version: 9,
+      version: 10,
       onCreate: (db, version) async {
         await _createWordsTable(db);
+        await _createPhotoImportCommits(db);
       },
       onUpgrade: (db, oldVersion, newVersion) async {
         for (var v = oldVersion + 1; v <= newVersion; v++) {
@@ -413,6 +419,11 @@ class DatabaseService {
   }
 
   Future<void> _upgradeWordDB(Database db, int version) async {
+    // 영수증 생성 실패를 무시하면 저장 직후 종료 시 단어가 중복될 수 있습니다.
+    if (version == 10) {
+      await _createPhotoImportCommits(db);
+      return;
+    }
     try {
       if (version == 2) {
         await db.execute(
@@ -466,6 +477,145 @@ class DatabaseService {
     final db = await _openWordDB(dbFileName);
     final maps = await db.query('words', orderBy: 'id DESC');
     return maps.map(Word.fromMap).toList(growable: false);
+  }
+
+  Future<void> _createPhotoImportDraft(Database db) => db.execute(
+    'CREATE TABLE IF NOT EXISTS photo_import_draft(id INTEGER PRIMARY KEY CHECK(id = 1), payload TEXT NOT NULL)',
+  );
+
+  Future<void> _createPhotoImportCommits(Database db) => db.execute(
+    'CREATE TABLE IF NOT EXISTS photo_import_commits(jobId TEXT NOT NULL, pageId TEXT NOT NULL, savedCount INTEGER NOT NULL, PRIMARY KEY(jobId, pageId))',
+  );
+
+  Future<PhotoImportJob?> loadPhotoImportJob() async {
+    final rows = await (await _metaDatabase).query('photo_import_draft');
+    return rows.isEmpty
+        ? null
+        : PhotoImportJob.decode(rows.single['payload'] as String);
+  }
+
+  Future<void> storePhotoImportJob(PhotoImportJob job) async {
+    await (await _metaDatabase).insert('photo_import_draft', {
+      'id': 1,
+      'payload': job.encode(),
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
+  }
+
+  Future<void> clearPhotoImportJob() async {
+    await (await _metaDatabase).delete('photo_import_draft');
+  }
+
+  Future<bool> _wordFileExists(String dbFileName) async =>
+      File(
+        p.join((await getApplicationDocumentsDirectory()).path, dbFileName),
+      ).exists();
+
+  Future<Map<String, int>> photoImportReceipts(PhotoImportJob job) async {
+    if (!await _wordFileExists(job.dbFileName)) return {};
+    final db = await _openWordDB(job.dbFileName);
+    final rows = await db.query(
+      'photo_import_commits',
+      where: 'jobId = ?',
+      whereArgs: [job.id],
+    );
+    return {
+      for (final r in rows) r['pageId'] as String: r['savedCount'] as int,
+    };
+  }
+
+  Future<int> savePhotoImportPage(
+    PhotoImportJob job,
+    PhotoImportPage page,
+    List<Word> words,
+  ) async {
+    final books = await getWordbooks();
+    if ((!job.isNew || job.savedCount > 0) &&
+        !books.any((b) => b.dbFileName == job.dbFileName)) {
+      throw StateError('저장할 단어장이 삭제되었습니다. 새 작업에서 단어장을 선택해주세요.');
+    }
+    final db = await _openWordDB(job.dbFileName);
+    return db.transaction((txn) async {
+      final receipt = await txn.query(
+        'photo_import_commits',
+        where: 'jobId = ? AND pageId = ?',
+        whereArgs: [job.id, page.id],
+      );
+      if (receipt.isNotEmpty) return receipt.single['savedCount'] as int;
+      final existing = await txn.query('words', columns: ['word']);
+      final seen =
+          existing.map((r) => photoWordKey(r['word'] as String)).toSet();
+      var count = 0;
+      for (final word in words) {
+        if (!seen.add(photoWordKey(word.word))) continue;
+        await txn.insert('words', word.toMapForInsert());
+        count++;
+      }
+      // 단어와 영수증을 같은 DB에서 확정해야 종료 후 재시도도 안전합니다.
+      await txn.insert('photo_import_commits', {
+        'jobId': job.id,
+        'pageId': page.id,
+        'savedCount': count,
+      });
+      return count;
+    });
+  }
+
+  Future<void> registerPhotoImportTarget(PhotoImportJob job) async {
+    final receipts = await photoImportReceipts(job);
+    if (receipts.values.every((n) => n == 0)) return;
+    final meta = await _metaDatabase;
+    await meta.transaction((txn) async {
+      final existing = await txn.query(
+        'wordbooks',
+        where: 'dbFileName = ?',
+        whereArgs: [job.dbFileName],
+      );
+      if (existing.isEmpty && job.isNew) {
+        await txn.insert(
+          'wordbooks',
+          Wordbook(
+              name: job.name,
+              dbFileName: job.dbFileName,
+              source: WordbookSource.manual,
+            ).toMap()
+            ..remove('id'),
+        );
+      }
+      await txn.insert('photo_import_draft', {
+        'id': 1,
+        'payload': job.encode(),
+      }, conflictAlgorithm: ConflictAlgorithm.replace);
+    });
+  }
+
+  Future<void> removeEmptyPhotoImportDatabase(PhotoImportJob job) async {
+    if (!job.isNew ||
+        (await getWordbooks()).any((b) => b.dbFileName == job.dbFileName)) {
+      return;
+    }
+    if (!await _wordFileExists(job.dbFileName)) return;
+    final db = await _openWordDB(job.dbFileName);
+    if ((Sqflite.firstIntValue(
+              await db.rawQuery('SELECT COUNT(*) FROM words'),
+            ) ??
+            0) !=
+        0) {
+      return;
+    }
+    _wordDatabases.remove(job.dbFileName);
+    await db.close();
+    await deleteDatabase(
+      p.join((await getApplicationDocumentsDirectory()).path, job.dbFileName),
+    );
+  }
+
+  Future<void> close() async {
+    for (final db in _wordDatabases.values) {
+      await (await db).close();
+    }
+    _wordDatabases.clear();
+    await _metaDb?.close();
+    _metaDb = null;
   }
 
   Future<int> addWord(String dbFileName, Word word) async {

@@ -4,6 +4,8 @@ import android.accounts.Account
 import android.app.Activity
 import android.content.Intent
 import android.content.Context
+import android.net.Uri
+import android.provider.Settings
 import android.os.Build
 import android.os.VibrationEffect
 import android.os.Vibrator
@@ -21,6 +23,7 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterActivity() {
     private val googlePickerChannel = "memorize_me/google_picker"
     private val studyHapticsChannel = "memorize_me/study_haptics"
+    private val appSettingsChannel = "memorize_me/app_settings"
     private val googlePickerRequestCode = 9134
     private val driveFileScope = "https://www.googleapis.com/auth/drive.file"
     private val spreadsheetMimeType = "application/vnd.google-apps.spreadsheet"
@@ -29,6 +32,28 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            appSettingsChannel,
+        ).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "openAppSettings" -> {
+                    try {
+                        // 별도 권한을 다시 요구하지 않고 현재 앱의 설정 화면만 엽니다.
+                        startActivity(
+                            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                                data = Uri.fromParts("package", packageName, null)
+                            },
+                        )
+                        result.success(true)
+                    } catch (error: Exception) {
+                        result.success(false)
+                    }
+                }
+                else -> result.notImplemented()
+            }
+        }
 
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,

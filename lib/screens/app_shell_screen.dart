@@ -41,6 +41,7 @@ import 'flashcard_screen.dart';
 import 'quiz_screen.dart';
 import 'srs_status_screen.dart';
 import 'wordbook_management_screen.dart';
+import 'photo_word_import_screen.dart';
 
 enum _ShellTab { home, review, stats, calendar, ai, settings }
 
@@ -4939,6 +4940,20 @@ class _BloomAiLearningTab extends _AiLearningTab {
           ),
           const SizedBox(height: 12),
           _BloomFeatureCard(
+            title: 'AI 단어장 스캔',
+            subtitle: '사진 속 단어·뜻·예문 가져오기',
+            subtitleMaxLines: 1,
+            icon: Icons.document_scanner_outlined,
+            accentColor: identity.primaryAction,
+            onTap:
+                () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => const PhotoWordImportScreen(),
+                  ),
+                ),
+          ),
+          const SizedBox(height: 12),
+          _BloomFeatureCard(
             title: '예문·뜻 보강',
             subtitle: '예문·뜻·오타를 한 번에 보강해요.',
             icon: CupertinoIcons.doc_text,
@@ -5306,12 +5321,14 @@ class _TabIntroHeader extends StatelessWidget {
 class _BloomFeatureCard extends StatelessWidget {
   final String title;
   final String subtitle;
+  final int subtitleMaxLines;
   final IconData icon;
   final Color accentColor;
   final VoidCallback onTap;
   const _BloomFeatureCard({
     required this.title,
     required this.subtitle,
+    this.subtitleMaxLines = 2,
     required this.icon,
     required this.accentColor,
     required this.onTap,
@@ -5364,7 +5381,7 @@ class _BloomFeatureCard extends StatelessWidget {
                     const SizedBox(height: 3),
                     Text(
                       subtitle,
-                      maxLines: 2,
+                      maxLines: subtitleMaxLines,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: identity.mutedInk,
@@ -5603,6 +5620,20 @@ class _AiLearningTab extends StatelessWidget {
           _AiBetaSummaryCard(palette: palette),
           const SizedBox(height: 16),
           _ActionCard(
+            title: 'AI 단어장 스캔',
+            subtitle: '사진 속 단어·뜻·예문 가져오기',
+            subtitleMaxLines: 1,
+            icon: Icons.document_scanner_outlined,
+            accentColor: palette.info,
+            onTap:
+                () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => const PhotoWordImportScreen(),
+                  ),
+                ),
+          ),
+          const SizedBox(height: 12),
+          _ActionCard(
             title: 'AI 예문·뜻 보강',
             subtitle: '예문 생성과 뜻·해석·오타 검토',
             icon: CupertinoIcons.doc_text,
@@ -5650,6 +5681,7 @@ class _AiLearningTab extends StatelessWidget {
 class _ActionCard extends StatelessWidget {
   final String title;
   final String subtitle;
+  final int? subtitleMaxLines;
   final IconData icon;
   final Color accentColor;
   final VoidCallback? onTap;
@@ -5657,6 +5689,7 @@ class _ActionCard extends StatelessWidget {
   const _ActionCard({
     required this.title,
     required this.subtitle,
+    this.subtitleMaxLines,
     required this.icon,
     required this.accentColor,
     required this.onTap,
@@ -5697,6 +5730,9 @@ class _ActionCard extends StatelessWidget {
                   const SizedBox(height: 4),
                   Text(
                     subtitle,
+                    maxLines: subtitleMaxLines,
+                    overflow:
+                        subtitleMaxLines == null ? null : TextOverflow.ellipsis,
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                       height: 1.45,

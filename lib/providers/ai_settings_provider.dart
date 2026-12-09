@@ -9,6 +9,8 @@ class AiSettingsProvider extends ChangeNotifier {
 
   AiProvider _selectedProvider = AiProvider.gemini;
   final Map<AiProvider, String> _selectedModels = {};
+  final Set<AiProvider> _manualModels = {};
+  final Map<AiProvider, String> _photoModels = {};
   String _customOpenAiEndpoint = '';
   bool _autoFallbackEnabled = false;
   List<AiProvider> _fallbackOrder = List<AiProvider>.from(AiProvider.values);
@@ -50,6 +52,31 @@ class AiSettingsProvider extends ChangeNotifier {
     return _selectedModels[provider] ?? provider.defaultModel;
   }
 
+  bool usesAutomaticModel(AiProvider provider) =>
+      !_manualModels.contains(provider);
+  String? photoModelFor(AiProvider provider) => _photoModels[provider];
+
+  Future<void> setAutomaticModel(AiProvider provider, bool automatic) async {
+    automatic ? _manualModels.remove(provider) : _manualModels.add(provider);
+    await saveSettings();
+  }
+
+  Future<void> recordResolvedModel(
+    AiProvider provider,
+    String model, {
+    bool photo = false,
+  }) async {
+    // 사진 전용 선택으로 텍스트 학습에 쓰던 정상 모델을 덮어쓰지 않습니다.
+    if (photo) {
+      if (_photoModels[provider] == model) return;
+      _photoModels[provider] = model;
+    } else {
+      if (_selectedModels[provider] == model) return;
+      _selectedModels[provider] = model;
+    }
+    await saveSettings();
+  }
+
   String? endpointFor(AiProvider provider) {
     return provider == AiProvider.customOpenAI
         ? _customOpenAiEndpoint.trim()
@@ -85,6 +112,11 @@ class AiSettingsProvider extends ChangeNotifier {
       final storedModel = _prefs!.getString('ai_model_${provider.name}');
       _selectedModels[provider] =
           storedModel ?? _legacyModelFor(provider) ?? provider.defaultModel;
+      if (_prefs!.getBool('ai_manual_model_${provider.name}') == true) {
+        _manualModels.add(provider);
+      }
+      final photo = _prefs!.getString('ai_photo_model_${provider.name}');
+      if (photo != null) _photoModels[provider] = photo;
     }
 
     _customOpenAiEndpoint = _prefs!.getString('custom_openai_endpoint') ?? '';
@@ -214,6 +246,16 @@ class AiSettingsProvider extends ChangeNotifier {
     for (final entry in _selectedModels.entries) {
       await _prefs!.setString('ai_model_${entry.key.name}', entry.value);
     }
+    for (final provider in AiProvider.values) {
+      await _prefs!.setBool(
+        'ai_manual_model_${provider.name}',
+        _manualModels.contains(provider),
+      );
+      final photo = _photoModels[provider];
+      if (photo != null) {
+        await _prefs!.setString('ai_photo_model_${provider.name}', photo);
+      }
+    }
     notifyListeners();
   }
 
@@ -306,6 +348,8 @@ class AiSettingsProvider extends ChangeNotifier {
     }
 
     _selectedModels.remove(provider);
+    _manualModels.remove(provider);
+    _photoModels.remove(provider);
     _freeSetupSources.remove(provider);
     _fallbackProviders.remove(provider);
     if (provider == AiProvider.customOpenAI) {
@@ -336,6 +380,8 @@ class AiSettingsProvider extends ChangeNotifier {
 
     await _initPrefs();
     await _prefs!.remove('ai_model_${provider.name}');
+    await _prefs!.remove('ai_manual_model_${provider.name}');
+    await _prefs!.remove('ai_photo_model_${provider.name}');
     if (provider == AiProvider.gemini) {
       await _prefs!.remove('gemini_model');
     } else if (provider == AiProvider.openAI) {

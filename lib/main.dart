@@ -19,6 +19,7 @@ import 'providers/wordbook_manager.dart';
 import 'screens/app_shell_screen.dart';
 import 'screens/onboarding_screen.dart';
 import 'services/ai_service.dart';
+import 'services/ai_model_service.dart';
 import 'services/ai_quiz_library_service.dart';
 import 'services/analytics_service.dart';
 import 'services/api_key_service.dart';
@@ -36,6 +37,9 @@ import 'themes/app_theme.dart';
 import 'widgets/gradient_background.dart';
 import 'widgets/launch_notice_gate.dart';
 import 'providers/flashcard_settings_provider.dart';
+import 'providers/photo_import_controller.dart';
+import 'services/photo_import_service.dart';
+import 'services/photo_word_ai_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -92,11 +96,42 @@ Future<void> main() async {
         ChangeNotifierProvider<AiSettingsProvider>(
           create: (_) => AiSettingsProvider(),
         ),
+        Provider<AiModelService>(
+          create:
+              (context) => AiModelService(
+                providerCatalogJson:
+                    () =>
+                        context.read<AppConfigService>().aiProviderCatalogJson,
+                policyJson:
+                    () => context.read<AppConfigService>().aiModelPolicyJson,
+              ),
+          dispose: (_, service) => service.close(),
+        ),
+        ChangeNotifierProvider<PhotoImportController>(
+          lazy: false,
+          create:
+              (context) => PhotoImportController(
+                context.read<DatabaseService>(),
+                PhotoWordAiService(
+                  context.read<ApiKeyService>(),
+                  models: context.read<AiModelService>(),
+                  settings: context.read<AiSettingsProvider>(),
+                ),
+                PhotoImportService(),
+                context.read<AiSettingsProvider>(),
+              )..initialize(),
+        ),
         ChangeNotifierProvider<FlashcardSettingsProvider>(
           create: (_) => FlashcardSettingsProvider(),
         ),
-        ProxyProvider<ApiKeyService, AiService>(
-          update: (_, apiKeyService, __) => AiService(apiKeyService),
+        Provider<AiService>(
+          create:
+              (context) => AiService(
+                context.read<ApiKeyService>(),
+                modelService: context.read<AiModelService>(),
+                settings: context.read<AiSettingsProvider>(),
+              ),
+          dispose: (_, service) => service.close(),
         ),
         ProxyProvider<DatabaseService, CsvService>(
           update: (_, databaseService, __) => CsvService(databaseService),

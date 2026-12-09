@@ -1232,6 +1232,7 @@ class _AiQuizSetupScreenState extends State<AiQuizSetupScreen> {
         ),
         const SizedBox(height: 10),
         SegmentedButton<_AiEnrichmentScope>(
+          expandedInsets: EdgeInsets.zero,
           segments:
               labels.entries
                   .map(

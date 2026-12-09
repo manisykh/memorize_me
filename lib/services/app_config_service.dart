@@ -70,6 +70,7 @@ class AppConfigService extends ChangeNotifier {
     'free_pdf_export_limit': -1,
     'ai_beta_enabled': true,
     'ai_provider_catalog_json': '',
+    'ai_model_policy_json': '',
     'ai_provider_catalog_verified_at': '2026-10-11',
   };
 
@@ -156,6 +157,11 @@ class AppConfigService extends ChangeNotifier {
       _canUseBackend
           ? _backend!.getString('ai_provider_catalog_json')
           : _defaultString('ai_provider_catalog_json');
+
+  String get aiModelPolicyJson =>
+      _canUseBackend
+          ? _backend!.getString('ai_model_policy_json')
+          : _defaultString('ai_model_policy_json');
   String get aiProviderCatalogVerifiedAt =>
       _canUseBackend
           ? _backend!.getString('ai_provider_catalog_verified_at')

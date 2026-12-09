@@ -2,10 +2,20 @@
     xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.VIBRATE"/>
+    <!-- 문서 사진만 촬영하므로 마이크·외부 저장소 쓰기 권한은 요청하지 않습니다. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" tools:node="remove"/>
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" tools:node="remove"/>
+    <!-- 카메라가 없는 기기도 기존 학습·사진 선택 기능을 사용할 수 있습니다. -->
+    <uses-feature android:name="android.hardware.camera.any" android:required="false" tools:node="replace"/>
+    <uses-feature android:name="android.hardware.camera" android:required="false"/>
+    <uses-feature android:name="android.hardware.camera.autofocus" android:required="false"/>
 
     <!-- open_filex is used only for generated documents, not the media library. -->
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" tools:node="remove"/>
     <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" tools:node="remove"/>
+    <!-- 선택한 파일과 앱 내부 문서만 열기 때문에 라이브러리의 읽기 권한도 제외합니다. -->
+    <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" tools:node="remove"/>
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" tools:node="remove"/>
 
     <!-- This ad-free release does not collect advertising identifiers. -->
     <uses-permission android:name="com.google.android.gms.permission.AD_ID" tools:node="remove"/>

@@ -29,7 +29,7 @@ export default function PrivacyPage() {
           <ul>
             <li><strong>로컬 학습 데이터:</strong> 단어장, 단어, 예문, 학습 기록, 기억 단계와 설정</li>
             <li><strong>Google 연결 정보:</strong> 로그인 계정 식별 정보와 사용자가 선택한 파일에 접근하기 위한 Google Drive 권한</li>
-            <li><strong>AI 사용 정보:</strong> 사용자가 AI 기능을 실행할 때 선택한 제공업체로 전송되는 프롬프트, 단어, 예문과 생성 설정</li>
+            <li><strong>AI 사용 정보:</strong> 사용자가 AI 기능을 실행할 때 선택한 제공업체로 전송되는 프롬프트, 단어, 예문과 생성 설정. 사진으로 단어장을 가져올 때는 사용자가 촬영하거나 선택한 사진도 전송됩니다.</li>
             <li><strong>앱 품질 정보:</strong> 앱 사용 이벤트, 오류 및 충돌 진단 정보, 앱 설정 배포 정보</li>
           </ul>
         </section>
@@ -39,8 +39,9 @@ export default function PrivacyPage() {
           <p>
             Google 로그인·Drive, Firebase Authentication·Firestore·Analytics·
             Crashlytics·Remote Config, 그리고 사용자가 직접 연결한 AI
-            제공업체가 사용될 수 있습니다. AI 프롬프트와 응답에는 해당
+            제공업체가 사용될 수 있습니다. AI 프롬프트, 전송한 사진과 응답에는 해당
             제공업체의 약관과 개인정보 처리방침이 적용됩니다.
+            사진 분석의 자동 대체가 켜져 있으면 요청 실패 시 다음 이미지 지원 제공업체로 사진이 전송될 수 있으며, 전송 대상은 분석 전에 안내합니다.
           </p>
         </section>
 
@@ -59,6 +60,11 @@ export default function PrivacyPage() {
             로컬 학습 데이터는 사용자가 삭제하거나 앱 데이터를 제거할 때까지
             기기에 보관됩니다. 클라우드 계정 정보는 앱의 삭제 기능 또는
             계정 삭제 요청을 통해 제거할 수 있습니다.
+          </p>
+          <p>
+            사진 가져오기의 미완료 작업은 사진 사본과 추출·수정 결과를 현재 기기에 임시 보관하여 이어갈 수 있게 합니다.
+            작업을 완료하거나 삭제하면 앱이 보관한 사진 사본과 임시 결과를 제거하며, 원본 사진과 단어장에 저장한 단어는 유지합니다.
+            앱 삭제나 데이터 초기화 후에는 미완료 작업을 복구할 수 없습니다.
           </p>
           <a className="legal-action" href="/account-deletion">계정 삭제 방법 보기</a>
         </section>

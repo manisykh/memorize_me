@@ -781,6 +781,15 @@ class WordbookManager extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> refreshAfterPhotoImport(String dbFileName) async {
+    await _loadWordbooks(shouldNotify: false);
+    _statsRevision++;
+    if (_activeWordbook?.dbFileName == dbFileName) {
+      await _wordListNotifier.loadWords(dbFileName, force: true);
+    }
+    notifyListeners();
+  }
+
   Future<void> deleteWordFrom(Wordbook wordbook, int wordId) async {
     await _dbService.deleteWord(wordbook.dbFileName, wordId);
     _statsRevision++;

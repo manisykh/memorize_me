@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../models/ai_provider_catalog.dart';
+import 'ai_model_options.dart';
 import '../providers/ai_settings_provider.dart';
 import '../screens/ai_provider_setup_screen.dart';
 import '../services/ai_service.dart';
@@ -90,18 +91,14 @@ class _AiSettingsCardState extends State<AiSettingsCard> {
             ),
       );
 
-  Future<bool> _test(
-    AiProvider provider, {
-    String? model,
-    bool notify = true,
-  }) async {
+  Future<bool> _test(AiProvider provider, {bool notify = true}) async {
     if (_testing.contains(provider)) return false;
     setState(() => _testing.add(provider));
     final settings = context.read<AiSettingsProvider>();
     try {
       await context.read<AiService>().testConnection(
         provider: provider,
-        modelName: model ?? settings.selectedModelFor(provider),
+        modelName: settings.selectedModelFor(provider),
         endpoint: settings.endpointFor(provider),
       );
       if (notify && mounted) {
@@ -190,17 +187,14 @@ class _AiSettingsCardState extends State<AiSettingsCard> {
 
   Future<void> _openModelPicker(AiProvider provider) async {
     final settings = context.read<AiSettingsProvider>();
-    final identity = MemorizeIdentity.of(Theme.of(context));
-    final candidates =
-        <String>{
-          settings.selectedModelFor(provider),
-          ..._catalogFor(provider).models,
-        }.toList();
-    final availability = <String, bool?>{
-      for (final model in candidates) model: null,
-    };
-    var scanStarted = false;
-
+    final ai = context.read<AiService>();
+    final key = await context.read<ApiKeyService>().getApiKey(provider);
+    if (!mounted || key == null || key.isEmpty) return;
+    var automatic = settings.usesAutomaticModel(provider);
+    var model = settings.selectedModelFor(provider);
+    bool? freeOnly = settings.wasAddedFromFreeSetup(provider);
+    var saving = false;
+    String? error;
     await showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
@@ -208,101 +202,135 @@ class _AiSettingsCardState extends State<AiSettingsCard> {
       builder:
           (sheetContext) => StatefulBuilder(
             builder: (sheetContext, refresh) {
-              Future<void> scan() async {
-                for (final model in candidates) {
-                  if (!sheetContext.mounted) return;
-                  final ok = await _test(provider, model: model, notify: false);
-                  if (!sheetContext.mounted) return;
-                  refresh(() => availability[model] = ok);
-                }
-              }
-
-              if (!scanStarted) {
-                scanStarted = true;
-                WidgetsBinding.instance.addPostFrameCallback((_) => scan());
-              }
-              return SafeArea(
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(
-                    maxHeight: MediaQuery.sizeOf(sheetContext).height * 0.78,
-                  ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              '${provider.shortLabel} 모델 변경',
-                              style: Theme.of(sheetContext).textTheme.titleLarge
-                                  ?.copyWith(fontWeight: FontWeight.w900),
+              return PopScope(
+                canPop: !saving,
+                child: SafeArea(
+                  child: SizedBox(
+                    height: MediaQuery.sizeOf(sheetContext).height * 0.82,
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Text(
+                            '${provider.shortLabel} 모델 설정',
+                            style: Theme.of(sheetContext).textTheme.titleLarge,
+                          ),
+                          const SizedBox(height: 12),
+                          if (freeOnly == null) ...[
+                            const Text('다른 모델로 변경하기 전에 연결 비용 범위를 선택해주세요.'),
+                            SegmentedButton<bool>(
+                              expandedInsets: EdgeInsets.zero,
+                              showSelectedIcon: false,
+                              segments: const [
+                                ButtonSegment(
+                                  value: true,
+                                  label: Text('무료 연결'),
+                                ),
+                                ButtonSegment(
+                                  value: false,
+                                  label: Text('보유 키 연결'),
+                                ),
+                              ],
+                              emptySelectionAllowed: true,
+                              selected: const <bool>{},
+                              onSelectionChanged: (s) {
+                                if (s.isNotEmpty) {
+                                  refresh(() => freeOnly = s.first);
+                                }
+                              },
                             ),
-                            const SizedBox(height: 5),
+                          ] else
                             Text(
-                              '등록된 API 키로 후보 모델을 확인하고 있습니다.',
-                              style: TextStyle(color: identity.mutedInk),
+                              freeOnly == true
+                                  ? '무료 사용 조건이 확인된 모델만 연결합니다.'
+                                  : '유료 사용량은 제공업체의 계정 설정을 따릅니다.',
                             ),
-                          ],
-                        ),
-                      ),
-                      Flexible(
-                        child: ListView(
-                          shrinkWrap: true,
-                          padding: const EdgeInsets.fromLTRB(12, 0, 12, 20),
-                          children:
-                              candidates.map((model) {
-                                final available = availability[model];
-                                return ListTile(
-                                  title: Text(
-                                    model,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                  subtitle: Text(
-                                    available == null
-                                        ? '사용 가능 여부 확인 중'
-                                        : available
-                                        ? '사용 가능'
-                                        : '현재 키로 사용할 수 없음',
-                                  ),
-                                  leading:
-                                      available == null
-                                          ? const SizedBox.square(
-                                            dimension: 20,
-                                            child: CircularProgressIndicator(
-                                              strokeWidth: 2,
-                                            ),
-                                          )
-                                          : Icon(
-                                            available
-                                                ? CupertinoIcons
-                                                    .check_mark_circled_solid
-                                                : CupertinoIcons
-                                                    .xmark_circle_fill,
-                                            color:
-                                                available
-                                                    ? identity.success
-                                                    : identity.review,
+                          IgnorePointer(
+                            ignoring: saving,
+                            child: AiModelOptions(
+                              provider: provider,
+                              apiKey: key,
+                              endpoint: settings.endpointFor(provider),
+                              automatic: automatic,
+                              model: model,
+                              freeOnly: freeOnly,
+                              initiallyExpanded: true,
+                              onAutomaticChanged:
+                                  (value) => refresh(() => automatic = value),
+                              onModelChanged:
+                                  (value) => refresh(() => model = value),
+                            ),
+                          ),
+                          if (error != null)
+                            Text(
+                              error!,
+                              style: TextStyle(
+                                color: Theme.of(sheetContext).colorScheme.error,
+                              ),
+                            ),
+                          const SizedBox(height: 12),
+                          FilledButton(
+                            onPressed:
+                                saving || freeOnly == null
+                                    ? null
+                                    : () async {
+                                      refresh(() {
+                                        saving = true;
+                                        error = null;
+                                      });
+                                      try {
+                                        final result = await ai.connect(
+                                          provider: provider,
+                                          apiKey: key,
+                                          freeOnly: freeOnly!,
+                                          automatic: automatic,
+                                          modelName: model,
+                                          endpoint: settings.endpointFor(
+                                            provider,
                                           ),
-                                  enabled: available == true,
-                                  selected:
-                                      settings.selectedModelFor(provider) ==
-                                      model,
-                                  onTap:
-                                      available == true
-                                          ? () {
-                                            settings.setModel(provider, model);
-                                            Navigator.pop(sheetContext);
-                                          }
-                                          : null,
-                                );
-                              }).toList(),
-                        ),
+                                        );
+                                        if (!sheetContext.mounted) return;
+                                        settings.setModel(
+                                          provider,
+                                          result.modelName,
+                                        );
+                                        settings.setSetupSource(
+                                          provider,
+                                          freeSetup: freeOnly!,
+                                        );
+                                        await settings.setAutomaticModel(
+                                          provider,
+                                          automatic,
+                                        );
+                                        if (sheetContext.mounted) {
+                                          Navigator.pop(sheetContext);
+                                        }
+                                      } catch (e) {
+                                        if (sheetContext.mounted) {
+                                          refresh(
+                                            () =>
+                                                error =
+                                                    e is CustomApiException
+                                                        ? e.message
+                                                        : '연결을 확인하지 못했습니다. 잠시 후 다시 시도해주세요.',
+                                          );
+                                        }
+                                      } finally {
+                                        if (sheetContext.mounted) {
+                                          refresh(() => saving = false);
+                                        }
+                                      }
+                                    },
+                            child: Text(saving ? '연결 확인 중…' : '연결 확인 후 적용'),
+                          ),
+                          const SizedBox(height: 8),
+                          const Text(
+                            '목록을 열어도 후보 전체에 생성 요청을 보내지 않습니다. 연결 확인은 API 사용량을 소모할 수 있습니다.',
+                          ),
+                        ],
                       ),
-                    ],
+                    ),
                   ),
                 ),
               );
@@ -458,7 +486,9 @@ class _AiSettingsCardState extends State<AiSettingsCard> {
                 padding: const EdgeInsets.only(bottom: 10),
                 child: _RegisteredProviderCard(
                   provider: provider,
-                  model: settings.selectedModelFor(provider),
+                  model:
+                      (settings.usesAutomaticModel(provider) ? '자동 · ' : '') +
+                      settings.selectedModelFor(provider),
                   isMain: index == 0,
                   activeInRouting: index == 0 || settings.autoFallbackEnabled,
                   freeFirst:

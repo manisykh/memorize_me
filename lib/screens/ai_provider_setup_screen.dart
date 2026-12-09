@@ -8,6 +8,7 @@ import '../services/ai_service.dart';
 import '../services/api_key_service.dart';
 import '../services/app_config_service.dart';
 import '../themes/memorize_identity.dart';
+import '../widgets/ai_model_options.dart';
 
 class AiProviderSetupScreen extends StatefulWidget {
   const AiProviderSetupScreen({super.key, this.freeFirst = true});
@@ -24,6 +25,8 @@ class _AiProviderSetupScreenState extends State<AiProviderSetupScreen> {
   int _step = 0;
   bool _obscureKey = true;
   bool _isTesting = false;
+  bool _automatic = true;
+  AiRequestOption? _resolvedOption;
   bool _connectionSucceeded = false;
   String? _connectionMessage;
   final _apiKeyController = TextEditingController();
@@ -65,53 +68,55 @@ class _AiProviderSetupScreenState extends State<AiProviderSetupScreen> {
           config.aiProviderCatalogJson,
         ).where((entry) => entry.visible).toList();
 
-    return Scaffold(
-      backgroundColor: identity.canvas,
-      appBar: AppBar(
+    return PopScope(
+      canPop: !_isTesting,
+      child: Scaffold(
         backgroundColor: identity.canvas,
-        surfaceTintColor: Colors.transparent,
-        title: Text(
-          _showFreeProviders ? '무료 API로 시작' : '보유한 API 키 연결',
-          style: TextStyle(color: identity.ink, fontWeight: FontWeight.w900),
+        appBar: AppBar(
+          backgroundColor: identity.canvas,
+          surfaceTintColor: Colors.transparent,
+          title: Text(
+            'AI API 연결',
+            style: TextStyle(color: identity.ink, fontWeight: FontWeight.w900),
+          ),
         ),
-        leading: CloseButton(onPressed: () => Navigator.maybePop(context)),
-      ),
-      body: SafeArea(
-        bottom: false,
-        child: Column(
-          children: [
-            _StepHeader(
-              step: _step,
-              identity: identity,
-              onStepTap: (step) {
-                if (step <= _step) {
-                  setState(() {
-                    _step = step;
-                    _connectionSucceeded = false;
-                    _connectionMessage = null;
-                  });
-                }
-              },
-            ),
-            Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(20, 22, 20, 120),
-                child: switch (_step) {
-                  0 => _buildProviderStep(context, catalog, config),
-                  1 => _buildKeyStep(context),
-                  _ => _buildTestStep(context),
+        body: SafeArea(
+          bottom: false,
+          child: Column(
+            children: [
+              _StepHeader(
+                step: _step,
+                identity: identity,
+                onStepTap: (step) {
+                  if (!_isTesting && step <= _step) {
+                    setState(() {
+                      _step = step;
+                      _connectionSucceeded = false;
+                      _connectionMessage = null;
+                    });
+                  }
                 },
               ),
-            ),
-          ],
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(20, 22, 20, 120),
+                  child: switch (_step) {
+                    0 => _buildProviderStep(context, catalog, config),
+                    1 => _buildKeyStep(context),
+                    _ => _buildTestStep(context),
+                  },
+                ),
+              ),
+            ],
+          ),
         ),
-      ),
-      bottomNavigationBar: SafeArea(
-        top: false,
-        child: Container(
-          color: identity.canvas,
-          padding: const EdgeInsets.fromLTRB(20, 10, 20, 18),
-          child: _buildBottomAction(context),
+        bottomNavigationBar: SafeArea(
+          top: false,
+          child: Container(
+            color: identity.canvas,
+            padding: const EdgeInsets.fromLTRB(20, 10, 20, 18),
+            child: _buildBottomAction(context),
+          ),
         ),
       ),
     );
@@ -203,106 +208,34 @@ class _AiProviderSetupScreenState extends State<AiProviderSetupScreen> {
     final theme = Theme.of(context);
     final identity = MemorizeIdentity.of(theme);
     final provider = entry.provider;
-    final models = entry.models;
-    final selectedModel =
-        _modelController.text.isEmpty ? models.first : _modelController.text;
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        Text(
+          '키만 입력하면 준비 끝',
+          style: theme.textTheme.headlineSmall?.copyWith(
+            color: identity.ink,
+            fontWeight: FontWeight.w900,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          '사용할 모델은 앱이 알아서 확인해요.',
+          style: theme.textTheme.bodyMedium?.copyWith(color: identity.mutedInk),
+        ),
+        const SizedBox(height: 24),
         _SelectedProviderSummary(
           entry: entry,
           identity: identity,
           freeSetup: _showFreeProviders,
+          onChange: _isTesting ? null : () => setState(() => _step = 0),
         ),
-        const SizedBox(height: 18),
+        const SizedBox(height: 24),
         Text(
-          'API 키 준비 방법',
+          'API 키',
           style: theme.textTheme.titleLarge?.copyWith(
-            color: identity.ink,
             fontWeight: FontWeight.w900,
           ),
-        ),
-        const SizedBox(height: 10),
-        Container(
-          padding: const EdgeInsets.all(15),
-          decoration: BoxDecoration(
-            color: identity.surface,
-            borderRadius: BorderRadius.circular(MemorizeIdentity.cardRadius),
-            border: Border.all(color: identity.border),
-          ),
-          child: Column(
-            children: [
-              for (var index = 0; index < entry.guideSteps.length; index++)
-                Padding(
-                  padding: EdgeInsets.only(
-                    bottom: index == entry.guideSteps.length - 1 ? 0 : 10,
-                  ),
-                  child: Row(
-                    children: [
-                      CircleAvatar(
-                        radius: 12,
-                        backgroundColor: identity.softInfo,
-                        child: Text(
-                          '${index + 1}',
-                          style: TextStyle(
-                            color: identity.primaryAction,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w900,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          entry.guideSteps[index],
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: identity.ink,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              const Divider(height: 24),
-              Text(
-                '선택한 제공업체의 공식 홈페이지에서 최신 발급 절차를 확인해 주세요. Memorize Me는 변경될 수 있는 외부 발급 주소를 제공하지 않습니다.',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: identity.mutedInk,
-                  height: 1.5,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 18),
-        Text(
-          '연결 정보',
-          style: theme.textTheme.titleLarge?.copyWith(
-            color: identity.ink,
-            fontWeight: FontWeight.w900,
-          ),
-        ),
-        const SizedBox(height: 10),
-        DropdownButtonFormField<String>(
-          key: ValueKey(provider),
-          initialValue: models.contains(selectedModel) ? selectedModel : null,
-          isExpanded: true,
-          decoration: const InputDecoration(labelText: '사용 모델'),
-          items:
-              models
-                  .map(
-                    (model) => DropdownMenuItem(
-                      value: model,
-                      child: Text(model, overflow: TextOverflow.ellipsis),
-                    ),
-                  )
-                  .toList(),
-          onChanged: (value) {
-            if (value != null) _modelController.text = value;
-          },
         ),
         const SizedBox(height: 12),
         TextField(
@@ -310,9 +243,10 @@ class _AiProviderSetupScreenState extends State<AiProviderSetupScreen> {
           obscureText: _obscureKey,
           autocorrect: false,
           enableSuggestions: false,
+          enabled: !_isTesting,
           decoration: InputDecoration(
             labelText: '${provider.shortLabel} API 키',
-            hintText: '발급받은 키 붙여넣기',
+            helperText: '발급받은 키를 붙여넣어 주세요.',
             suffixIcon: IconButton(
               onPressed: () => setState(() => _obscureKey = !_obscureKey),
               icon: Icon(
@@ -320,31 +254,107 @@ class _AiProviderSetupScreenState extends State<AiProviderSetupScreen> {
               ),
             ),
           ),
-          onChanged: (_) => setState(() {}),
+          onChanged:
+              (_) => setState(() {
+                _connectionMessage = null;
+                _connectionSucceeded = false;
+              }),
         ),
         if (provider == AiProvider.customOpenAI) ...[
           const SizedBox(height: 12),
           TextField(
             controller: _endpointController,
+            enabled: !_isTesting,
             keyboardType: TextInputType.url,
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
               labelText: 'Chat Completions endpoint',
               hintText: 'https://example.com/v1/chat/completions',
-            ).copyWith(errorText: _customEndpointError),
-            onChanged: (_) => setState(() {}),
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _modelController,
-            decoration: const InputDecoration(
-              labelText: '모델 ID',
-              hintText: 'provider/model-name',
+              errorText: _customEndpointError,
             ),
             onChanged: (_) => setState(() {}),
           ),
         ],
-        const SizedBox(height: 14),
-        _SecurityNotice(identity: identity),
+        const SizedBox(height: 20),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: identity.surface,
+            borderRadius: BorderRadius.circular(MemorizeIdentity.cardRadius),
+            border: Border.all(color: identity.border),
+          ),
+          child: Row(
+            children: [
+              Icon(CupertinoIcons.sparkles, color: identity.success),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      _automatic ? '모델 자동 선택' : '모델 직접 선택',
+                      style: const TextStyle(fontWeight: FontWeight.w900),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      _showFreeProviders
+                          ? '무료 사용 조건과 연결 상태를 확인해요.'
+                          : '비용과 안정성을 고려해 연결해요.',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: identity.mutedInk,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        IgnorePointer(
+          ignoring: _isTesting,
+          child: AiModelOptions(
+            key: ValueKey(provider),
+            provider: provider,
+            apiKey: _apiKeyController.text.trim(),
+            endpoint: _endpointController.text.trim(),
+            automatic: _automatic,
+            freeOnly: _showFreeProviders,
+            model: _modelController.text,
+            onAutomaticChanged: (value) => setState(() => _automatic = value),
+            onModelChanged:
+                (value) => setState(() => _modelController.text = value),
+          ),
+        ),
+        ExpansionTile(
+          tilePadding: EdgeInsets.zero,
+          title: const Text('API 키 준비 방법'),
+          children:
+              entry.guideSteps
+                  .map(
+                    (step) => Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: Text(step),
+                      ),
+                    ),
+                  )
+                  .toList(),
+        ),
+        if (_connectionMessage != null) ...[
+          const SizedBox(height: 12),
+          Text(_connectionMessage!, style: TextStyle(color: identity.review)),
+        ],
+        const SizedBox(height: 18),
+        const Text('키는 이 기기에 안전하게 보관됩니다.\n연결 확인은 API 사용량을 소모할 수 있어요.'),
+        if (_showFreeProviders) ...[
+          const SizedBox(height: 6),
+          Text(
+            '무료 플랜·크레딧의 적용 여부는 계정 조건을 확인해주세요.',
+            style: theme.textTheme.bodySmall,
+          ),
+        ],
       ],
     );
   }
@@ -420,7 +430,12 @@ class _AiProviderSetupScreenState extends State<AiProviderSetupScreen> {
           entry: entry,
           identity: identity,
           freeSetup: _showFreeProviders,
+          model: _resolvedOption?.modelName,
         ),
+        if (_resolvedOption != null) ...[
+          const SizedBox(height: 8),
+          const Text('사진 기능은 사용 가능한 사진 지원 모델을 별도로 확인합니다.'),
+        ],
         const SizedBox(height: 12),
         _SecurityNotice(identity: identity),
       ],
@@ -432,11 +447,12 @@ class _AiProviderSetupScreenState extends State<AiProviderSetupScreen> {
     final enabled = switch (_step) {
       0 => _selected != null,
       1 =>
-        _apiKeyController.text.trim().isNotEmpty &&
+        !_isTesting &&
+            _apiKeyController.text.trim().isNotEmpty &&
+            (_automatic || _modelController.text.trim().isNotEmpty) &&
             (_selected?.provider != AiProvider.customOpenAI ||
                 (_endpointController.text.trim().isNotEmpty &&
-                    _customEndpointError == null &&
-                    _modelController.text.trim().isNotEmpty)),
+                    _customEndpointError == null)),
       _ => !_isTesting,
     };
     final label = switch (_step) {
@@ -444,7 +460,7 @@ class _AiProviderSetupScreenState extends State<AiProviderSetupScreen> {
         _selected == null
             ? 'AI 제공업체를 선택하세요'
             : '${_selected!.provider.shortLabel}로 계속',
-      1 => '안전하게 저장하고 계속',
+      1 => _isTesting ? '사용 가능한 모델 확인 중…' : '자동 연결 확인',
       _ => _connectionSucceeded ? 'AI 학습 시작' : '연결 확인',
     };
 
@@ -462,7 +478,7 @@ class _AiProviderSetupScreenState extends State<AiProviderSetupScreen> {
       ),
     );
 
-    if (_step == 0) return primaryButton;
+    if (_step <= 1) return primaryButton;
 
     return Row(
       children: [
@@ -498,6 +514,8 @@ class _AiProviderSetupScreenState extends State<AiProviderSetupScreen> {
       _apiKeyController.clear();
       _endpointController.clear();
       _modelController.text = entry.models.first;
+      _automatic = true;
+      _resolvedOption = null;
       _connectionMessage = null;
       _connectionSucceeded = false;
     });
@@ -509,25 +527,7 @@ class _AiProviderSetupScreenState extends State<AiProviderSetupScreen> {
       return;
     }
     if (_step == 1) {
-      final provider = _selected!.provider;
-      final settings = context.read<AiSettingsProvider>();
-      await context.read<ApiKeyService>().saveApiKey(
-        provider,
-        _apiKeyController.text.trim(),
-      );
-      settings.setProvider(provider);
-      settings.setModel(
-        provider,
-        _modelController.text.trim().isEmpty
-            ? _selected!.models.first
-            : _modelController.text.trim(),
-      );
-      settings.setSetupSource(provider, freeSetup: _showFreeProviders);
-      if (provider == AiProvider.customOpenAI) {
-        settings.setCustomOpenAiEndpoint(_endpointController.text.trim());
-      }
-      if (!mounted) return;
-      setState(() => _step = 2);
+      await _testConnection();
       return;
     }
     if (_connectionSucceeded) {
@@ -546,13 +546,39 @@ class _AiProviderSetupScreenState extends State<AiProviderSetupScreen> {
       _connectionMessage = null;
     });
     try {
-      await context.read<AiService>().testConnection(
+      final keys = context.read<ApiKeyService>();
+      final oldKey = await keys.getApiKey(provider);
+      if (!mounted) return;
+      final result = await context.read<AiService>().connect(
         provider: provider,
-        modelName: settings.selectedModelFor(provider),
-        endpoint: settings.endpointFor(provider),
+        apiKey: _apiKeyController.text.trim(),
+        freeOnly: _showFreeProviders,
+        automatic: _automatic,
+        modelName:
+            _automatic
+                ? oldKey == _apiKeyController.text.trim()
+                    ? settings.selectedModelFor(provider)
+                    : ''
+                : _modelController.text.trim(),
+        endpoint:
+            provider == AiProvider.customOpenAI
+                ? _endpointController.text.trim()
+                : null,
       );
       if (!mounted) return;
+      // 연결 검증 전에는 기존 정상 키와 모델을 덮어쓰지 않습니다.
+      await keys.saveApiKey(provider, _apiKeyController.text.trim());
+      settings.setProvider(provider);
+      settings.setModel(provider, result.modelName);
+      settings.setSetupSource(provider, freeSetup: _showFreeProviders);
+      if (provider == AiProvider.customOpenAI) {
+        settings.setCustomOpenAiEndpoint(_endpointController.text.trim());
+      }
+      await settings.setAutomaticModel(provider, _automatic);
+      if (!mounted) return;
       setState(() {
+        _resolvedOption = result;
+        _step = 2;
         _connectionSucceeded = true;
         _connectionMessage = 'API 키와 모델 연결이 정상입니다. 이제 예문과 퀴즈를 만들 수 있어요.';
       });
@@ -584,7 +610,7 @@ class _StepHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const labels = ['제공업체 선택', 'API 키 연결', '연결 확인'];
+    const labels = ['제공업체', '키 입력', '연결 완료'];
     return Container(
       color: identity.surface,
       padding: const EdgeInsets.fromLTRB(20, 14, 20, 16),
@@ -603,17 +629,29 @@ class _StepHeader extends StatelessWidget {
                         CircleAvatar(
                           radius: 15,
                           backgroundColor:
-                              active
+                              index < step
+                                  ? identity.success
+                                  : active
                                   ? identity.primaryAction
                                   : identity.softInfo,
-                          child: Text(
-                            '${index + 1}',
-                            style: TextStyle(
-                              color: active ? Colors.white : identity.mutedInk,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w900,
-                            ),
-                          ),
+                          child:
+                              index < step
+                                  ? const Icon(
+                                    Icons.check,
+                                    color: Colors.white,
+                                    size: 20,
+                                  )
+                                  : Text(
+                                    '${index + 1}',
+                                    style: TextStyle(
+                                      color:
+                                          active
+                                              ? Colors.white
+                                              : identity.mutedInk,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w900,
+                                    ),
+                                  ),
                         ),
                         const SizedBox(height: 6),
                         Text(
@@ -766,11 +804,15 @@ class _SelectedProviderSummary extends StatelessWidget {
     required this.entry,
     required this.identity,
     required this.freeSetup,
+    this.model,
+    this.onChange,
   });
 
   final AiProviderCatalogEntry entry;
   final MemorizeIdentity identity;
   final bool freeSetup;
+  final String? model;
+  final VoidCallback? onChange;
 
   @override
   Widget build(BuildContext context) {
@@ -805,7 +847,8 @@ class _SelectedProviderSummary extends StatelessWidget {
                 ),
                 const SizedBox(height: 3),
                 Text(
-                  '${entry.setupAccessLabel(freeSetup: freeSetup)} · ${entry.models.first}',
+                  model ??
+                      '${entry.setupAccessLabel(freeSetup: freeSetup)}으로 연결',
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
@@ -816,6 +859,8 @@ class _SelectedProviderSummary extends StatelessWidget {
               ],
             ),
           ),
+          if (onChange != null)
+            TextButton(onPressed: onChange, child: const Text('변경 ›')),
         ],
       ),
     );
