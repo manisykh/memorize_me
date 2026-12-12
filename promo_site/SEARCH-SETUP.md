@@ -22,16 +22,16 @@ Netlify의 Builds 환경 변수:
 ## Google
 
 1. https://search.google.com/search-console/ 에서 속성 추가 → URL 접두어.
-2. 공개 주소를 입력하고 HTML 태그 방식의 content 값을 위 환경 변수에 저장한다.
-3. 배포 완료 후 소유권 확인을 누른다.
+2. HTML 파일 방식으로 발급받은 googled54b2709f92cad6c.html을 public에 원본 그대로 추가했다. 이 방식에서는 GOOGLE_SITE_VERIFICATION 환경 변수 입력이 필요 없다.
+3. 코드를 Push해 배포하고 https://memorizeme-app.netlify.app/googled54b2709f92cad6c.html 에서 확인 문자열이 표시되는지 확인한 뒤 소유권 확인을 누른다. 인증 이후에도 파일은 유지한다.
 4. Sitemaps에 sitemap.xml을 제출한다.
 5. URL 검사에 공개 주소를 입력하고 색인 생성 요청을 누른다.
 
 ## 네이버
 
 1. https://searchadvisor.naver.com/ 에서 웹마스터 도구 → 사이트 등록.
-2. 공개 주소를 입력하고 HTML 태그 방식의 content 값을 환경 변수에 저장한다.
-3. 배포 완료 후 소유 확인을 누른다.
+2. HTML 파일 방식으로 발급받은 naver91d31f0a45ac7db04bd1d7354a2d1ace.html을 public에 원본 그대로 추가했다. 이 방식에서는 NAVER_SITE_VERIFICATION 환경 변수 입력이 필요 없다.
+3. 코드를 Push해 배포하고 https://memorizeme-app.netlify.app/naver91d31f0a45ac7db04bd1d7354a2d1ace.html 에서 확인 문자열이 표시되는지 확인한 뒤 소유 확인을 누른다. 인증 이후에도 파일은 유지한다.
 4. 요청 → 사이트맵 제출에 https://memorizeme-app.netlify.app/sitemap.xml 을 입력한다.
 5. 요청 → 웹 페이지 수집에서 홈페이지 수집을 요청한다.
 
