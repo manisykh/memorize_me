@@ -4,6 +4,7 @@ import 'package:excel/excel.dart';
 import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
+import 'file_share_service.dart';
 
 import '../models/word_model.dart';
 import '../models/wordbook_model.dart';
@@ -90,16 +91,11 @@ class WordbookXlsxService {
       '단어장_${safeName.isEmpty ? '공유' : safeName}.xlsx',
     ));
     await file.writeAsBytes(bytes, flush: true);
-    await SharePlus.instance.share(
-      ShareParams(
-        files: [
-          XFile(
-            file.path,
-            mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-          ),
-        ],
-        text: '${wordbook.name} 단어장',
+    await shareStudyFiles([
+      XFile(
+        file.path,
+        mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
       ),
-    );
+    ], '${wordbook.name} 단어장');
   }
 }

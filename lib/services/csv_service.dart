@@ -6,6 +6,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:csv/csv.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
+import 'file_share_service.dart';
 import 'database_service.dart';
 import 'word_data_parser.dart';
 
@@ -100,6 +101,6 @@ class CsvService {
     final String csvString = const ListToCsvConverter().convert(data);
     final path = '${(await getTemporaryDirectory()).path}/words_export.csv';
     await File(path).writeAsString(csvString);
-    await SharePlus.instance.share(ShareParams(files: [XFile(path)], text: '내보낸 단어장'));
+    await shareStudyFiles([XFile(path)], '내보낸 단어장');
   }
 }

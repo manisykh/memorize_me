@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -9,6 +10,7 @@ import 'package:googleapis/sheets/v4.dart' as sheets;
 import 'package:memorize_app/providers/auth_provider.dart';
 import 'package:memorize_app/screens/select_sheet_screen.dart';
 import 'package:memorize_app/screens/select_spreadsheet_screen.dart';
+import 'package:memorize_app/services/google_picker_service.dart';
 import 'package:memorize_app/services/sheets_service.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -21,10 +23,14 @@ class _Account implements GoogleSignInAccount {
 }
 
 class _Auth extends ChangeNotifier implements AuthProvider {
+  String? pickerSpreadsheetId;
+
   @override
   GoogleSignInAccount get currentUser => _Account();
   @override
-  void usePickerAccessToken(String accessToken) {}
+  void usePickerAccessToken(String accessToken, {String? spreadsheetId}) {
+    pickerSpreadsheetId = spreadsheetId;
+  }
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
@@ -87,6 +93,16 @@ void main() {
             'accessToken': 'test-token',
           };
         });
+  });
+
+  test('iOS의 Drive 토큰은 브라우저에서 선택한 시트에만 연결한다', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+
+    final picked = await GooglePickerService(auth).pickSpreadsheet();
+
+    expect(picked?.id, 'new-file');
+    expect(auth.pickerSpreadsheetId, 'new-file');
   });
 
   tearDown(() {

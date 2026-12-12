@@ -9,6 +9,7 @@ import 'package:extension_google_sign_in_as_googleapis_auth/extension_google_sig
 
 class AuthProvider extends ChangeNotifier {
   static const _driveFileScope = 'https://www.googleapis.com/auth/drive.file';
+  static const _appleProviderId = 'apple.com';
 
   final firebase_auth.FirebaseAuth _firebaseAuth = firebase_auth.FirebaseAuth.instance;
   final GoogleSignIn _googleSignIn = GoogleSignIn(
@@ -17,6 +18,7 @@ class AuthProvider extends ChangeNotifier {
 
   String? _pickerAccessToken;
   DateTime? _pickerAccessTokenExpiry;
+  String? _pickerSpreadsheetId;
 
   GoogleSignInAccount? _currentUser;
   GoogleSignInAccount? get currentUser => _currentUser;
@@ -29,12 +31,50 @@ class AuthProvider extends ChangeNotifier {
     );
   }
   String? get cloudIdentityEmail => _firebaseAuth.currentUser?.email;
+  bool get hasAppleCloudIdentity =>
+      _firebaseAuth.currentUser?.providerData.any(
+        (provider) => provider.providerId == _appleProviderId,
+      ) ?? false;
+  bool get hasCloudIdentity => hasGoogleCloudIdentity || hasAppleCloudIdentity;
+
+  Future<void> signInWithApple() async {
+    final provider = firebase_auth.AppleAuthProvider()..addScope('email');
+    final user = _firebaseAuth.currentUser;
+    _setLoading(true);
+    try {
+      if (user == null) {
+        await _firebaseAuth.signInWithProvider(provider);
+      } else {
+        try {
+          // 같은 Firebase UID를 유지해야 기존 혜택을 그대로 사용할 수 있습니다.
+          await user.linkWithProvider(provider);
+        } on firebase_auth.FirebaseAuthException catch (error) {
+          if (!user.isAnonymous || error.code != 'credential-already-in-use') {
+            rethrow;
+          }
+          final credential = error.credential;
+          if (credential != null) {
+            await _firebaseAuth.signInWithCredential(credential);
+          } else {
+            await _firebaseAuth.signInWithProvider(provider);
+          }
+        }
+      }
+    } finally {
+      _setLoading(false);
+    }
+  }
 
   bool _isLoading = false;
   bool get isLoading => _isLoading;
 
   AuthProvider() {
     _googleSignIn.onCurrentUserChanged.listen((account) {
+      if (_currentUser?.id != account?.id) {
+        _pickerAccessToken = null;
+        _pickerAccessTokenExpiry = null;
+        _pickerSpreadsheetId = null;
+      }
       _currentUser = account;
       notifyListeners();
       if (account != null) {
@@ -64,6 +104,7 @@ class AuthProvider extends ChangeNotifier {
     try {
       _pickerAccessToken = null;
       _pickerAccessTokenExpiry = null;
+      _pickerSpreadsheetId = null;
       try {
         await _googleSignIn.disconnect();
       } catch (error) {
@@ -85,6 +126,17 @@ class AuthProvider extends ChangeNotifier {
   Future<void> reauthenticateForCloudDeletion() async {
     final firebaseUser = _firebaseAuth.currentUser;
     if (firebaseUser == null || firebaseUser.isAnonymous) return;
+    if (hasAppleCloudIdentity) {
+      final result = await firebaseUser.reauthenticateWithProvider(
+        firebase_auth.AppleAuthProvider(),
+      );
+      final code = result.additionalUserInfo?.authorizationCode;
+      if (code == null || code.isEmpty) {
+        throw StateError('Apple 인증을 다시 완료한 후 삭제를 시도해주세요.');
+      }
+      await _firebaseAuth.revokeTokenWithAuthorizationCode(code);
+      return;
+    }
 
     final googleUser = _currentUser;
     if (googleUser == null) {
@@ -102,11 +154,12 @@ class AuthProvider extends ChangeNotifier {
     await firebaseUser.reauthenticateWithCredential(credential);
   }
 
-  Future<auth.AuthClient?> getAuthenticatedClient() async {
+  Future<auth.AuthClient?> getAuthenticatedClient({String? spreadsheetId}) async {
     final pickerToken = _pickerAccessToken;
     final pickerTokenExpiry = _pickerAccessTokenExpiry;
     if (pickerToken != null &&
         pickerTokenExpiry != null &&
+        (_pickerSpreadsheetId == null || _pickerSpreadsheetId == spreadsheetId) &&
         DateTime.now().toUtc().isBefore(pickerTokenExpiry)) {
       final credentials = auth.AccessCredentials(
         auth.AccessToken('Bearer', pickerToken, pickerTokenExpiry),
@@ -126,9 +179,10 @@ class AuthProvider extends ChangeNotifier {
     return null;
   }
 
-  void usePickerAccessToken(String accessToken) {
+  void usePickerAccessToken(String accessToken, {String? spreadsheetId}) {
     _pickerAccessToken = accessToken;
     _pickerAccessTokenExpiry = DateTime.now().toUtc().add(const Duration(minutes: 50));
+    _pickerSpreadsheetId = spreadsheetId;
   }
 
   Future<String?> getAccessToken() async {
@@ -138,16 +192,23 @@ class AuthProvider extends ChangeNotifier {
   }
 
   Future<void> _restoreGoogleSession() async {
-    final account = await _googleSignIn.signInSilently();
-    if (account == null) return;
-    _currentUser = account;
-    notifyListeners();
-    await _syncFirebaseIdentity(account);
+    try {
+      final account = await _googleSignIn.signInSilently();
+      if (account == null) return;
+      _currentUser = account;
+      notifyListeners();
+      await _syncFirebaseIdentity(account);
+    } on Exception catch (error) {
+      debugPrint('AuthProvider :: Google session restore deferred: ${error.runtimeType}');
+    }
   }
 
   Future<void> _syncFirebaseIdentity(GoogleSignInAccount account) async {
     try {
+      // Apple로 연결한 혜택 계정은 Sheets용 Google 연결로 전환하지 않습니다.
+      if (hasAppleCloudIdentity) return;
       final authentication = await account.authentication;
+      if (hasAppleCloudIdentity) return;
       final credential = firebase_auth.GoogleAuthProvider.credential(
         accessToken: authentication.accessToken,
         idToken: authentication.idToken,

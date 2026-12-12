@@ -1,0 +1,57 @@
+workflows:
+  ios-simulator:
+    name: Memorize Me iOS Simulator
+    instance_type: mac_mini_m2
+    environment:
+      flutter: 3.44.7
+      groups:
+        - ios_firebase
+    scripts:
+      - name: Prepare Firebase and Google sign-in
+        script: &prepare_firebase |
+          set -eu
+          : "${IOS_FIREBASE_PLIST_BASE64:?Set IOS_FIREBASE_PLIST_BASE64 in the ios_firebase group}"
+          printf '%s' "$IOS_FIREBASE_PLIST_BASE64" | base64 -D > ios/Runner/GoogleService-Info.plist
+          sh ios/configure_firebase.sh
+      - name: Build iOS Simulator
+        script: |
+          flutter pub get
+          flutter build ios --simulator --debug
+          ditto -c -k --keepParent build/ios/iphonesimulator/Runner.app memorize-me-ios-simulator.zip
+    artifacts:
+      - memorize-me-ios-simulator.zip
+
+  ios-testflight:
+    name: Memorize Me TestFlight
+    instance_type: mac_mini_m2
+    integrations:
+      app_store_connect: memorize_me
+    environment:
+      flutter: 3.44.7
+      groups:
+        - ios_firebase
+        - ios_release
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.memorize.me
+    scripts:
+      - name: Prepare Firebase and Google sign-in
+        script: *prepare_firebase
+      - name: Build signed iOS app
+        script: |
+          set -eu
+          : "${APP_STORE_APPLE_ID:?Set APP_STORE_APPLE_ID in the ios_release group}"
+          : "${PRIVACY_POLICY_URL:?Set PRIVACY_POLICY_URL in the ios_release group}"
+          : "${ACCOUNT_DELETION_URL:?Set ACCOUNT_DELETION_URL in the ios_release group}"
+          flutter pub get
+          xcode-project use-profiles
+          latest=$(app-store-connect get-latest-testflight-build-number "$APP_STORE_APPLE_ID")
+          flutter build ipa --release --build-number="$((latest + 1))" \
+            --export-options-plist="$HOME/export_options.plist" \
+            --dart-define="PRIVACY_POLICY_URL=$PRIVACY_POLICY_URL" \
+            --dart-define="ACCOUNT_DELETION_URL=$ACCOUNT_DELETION_URL"
+    artifacts:
+      - build/ios/ipa/*.ipa
+    publishing:
+      app_store_connect:
+        auth: integration

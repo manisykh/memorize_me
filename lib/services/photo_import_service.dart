@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:image/image.dart' as img;
 import 'package:image_picker/image_picker.dart';
 import 'package:path/path.dart' as p;
@@ -98,8 +99,16 @@ class PhotoImportService {
     return target;
   }
 
-  Future<Uint8List> prepare(String path) async =>
-      compute(preparePhotoForAi, await File(path).readAsBytes());
+  Future<Uint8List> prepare(String path) async {
+    final converted = Platform.isIOS
+        ? await const MethodChannel('memorize_me/photo_import')
+            .invokeMethod<Uint8List>('decodeHeif', {'path': path})
+        : null;
+    return compute(
+      preparePhotoForAi,
+      converted ?? await File(path).readAsBytes(),
+    );
+  }
 
   Future<void> clean(String jobId) async {
     final dir = await directory(jobId);
