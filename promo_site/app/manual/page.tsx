@@ -1,8 +1,10 @@
+import { publicPageUrl } from "../../lib/site-seo";
 /* eslint-disable @next/next/no-html-link-for-pages */
 import type { Metadata } from "next";
 import { CopyLines } from "../copy-lines";
 
 export const metadata: Metadata = {
+  alternates: { canonical: publicPageUrl("/manual") },
   title: "Memorize Me 사용자 가이드",
   description: "현재 앱 화면을 기준으로 단어장 준비, 오늘 학습, 복습, AI API 연결과 설정을 설명하는 사용 가이드입니다.",
 };

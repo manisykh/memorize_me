@@ -1,6 +1,12 @@
+import type { Metadata } from "next";
+import { publicPageUrl } from "../lib/site-seo";
 import { faqItems } from "./home-content";
 import { HomeLanding } from "./home-interactions";
 import { getReleaseConfig, releasePresentation } from "../lib/site-release";
+
+export const metadata: Metadata = {
+  alternates: { canonical: publicPageUrl("/") },
+};
 
 export default function HomePage() {
   const releaseConfig = getReleaseConfig();

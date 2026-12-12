@@ -1,9 +1,11 @@
+import { publicPageUrl } from "../../lib/site-seo";
 import type { Metadata } from "next";
 import "../legal.css";
 import { CopyLines } from "../copy-lines";
 import { PolicyHeader } from "../policy-header";
 
 export const metadata: Metadata = {
+  alternates: { canonical: publicPageUrl("/account-deletion") },
   title: "계정 삭제 | Memorize Me",
   description: "Memorize Me 계정과 연결 데이터를 삭제하는 방법을 안내합니다.",
 };

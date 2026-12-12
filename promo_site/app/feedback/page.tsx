@@ -1,3 +1,4 @@
+import { publicPageUrl } from "../../lib/site-seo";
 /* eslint-disable @next/next/no-html-link-for-pages */
 import type { Metadata } from "next";
 import { FeedbackBoard } from "./feedback-board";
@@ -5,6 +6,7 @@ import { CopyLines } from "../copy-lines";
 import styles from "../home-v2.module.css";
 
 export const metadata: Metadata = {
+  alternates: { canonical: publicPageUrl("/feedback") },
   title: "테스터 의견 게시판 | Memorize Me",
   description: "Memorize Me를 사용한 소감과 칭찬, 오류, 개선 요청과 아이디어를 회원가입 없이 남기는 게시판입니다.",
 };

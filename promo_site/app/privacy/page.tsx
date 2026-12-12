@@ -1,3 +1,4 @@
+import { publicPageUrl } from "../../lib/site-seo";
 import type { Metadata } from "next";
 import "../legal.css";
 import { CopyLines } from "../copy-lines";
@@ -5,6 +6,7 @@ import { PolicyHeader } from "../policy-header";
 import { getReleaseConfig, privacyNotice } from "../../lib/site-release";
 
 export const metadata: Metadata = {
+  alternates: { canonical: publicPageUrl("/privacy") },
   title: "개인정보 처리방침 | Memorize Me",
   description: "Memorize Me의 데이터 수집, 이용, 보관과 삭제 방법을 안내합니다.",
 };

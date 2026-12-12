@@ -172,6 +172,24 @@
 .aiHeading > p:not(.kicker) { max-width: 38em; margin: 22px 0 0; color: var(--muted); font-size: 17px; line-height: 1.7; }
 .aiLayout { min-width: 0; margin-top: 50px; padding: 28px; display: grid; grid-template-columns: minmax(0,1fr) minmax(0,500px); gap: 42px; align-items: center; background: rgba(255,255,255,.42); border: 1px solid #c9e3da; border-radius: 30px; box-shadow: 0 24px 60px rgba(6,38,93,.07); }
 .aiCopy { min-width: 0; max-width: 100%; }
+.aiUpcoming { margin-top: 32px; padding: clamp(20px,3vw,32px); background: rgba(255,255,255,.42); border: 1px solid #c9e3da; border-radius: 24px; word-break: keep-all; overflow-wrap: anywhere; }
+.aiUpcomingBadge { display: inline-block; padding: 6px 12px; color: var(--mint); background: #dff3eb; border-radius: 999px; font-size: 14px; line-height: 1.5; font-weight: 800; }
+.aiUpcoming h3 { margin: 16px 0 0; color: var(--navy); font-size: clamp(21px,2.4vw,26px); line-height: 1.4; letter-spacing: -.02em; }
+.aiUpcoming p { margin: 12px 0 0; color: var(--muted); font-size: 16px; line-height: 1.7; }
+.aiUpcoming .aiUpcomingNotice { margin-top: 16px; padding-top: 16px; border-top: 1px solid #c9e3da; font-size: 14px; }
+.aiUpcomingContent { display: grid; grid-template-columns: minmax(0,1fr) minmax(300px,.7fr); align-items: center; gap: 32px; }
+.aiScanFlow { margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); list-style: none; }
+.aiScanFlow li { position: relative; min-width: 0; display: grid; justify-items: center; gap: 12px; text-align: center; }
+.aiScanFlow li + li::before { content: "→"; position: absolute; top: 16px; left: -8px; color: #6c9c91; font-size: 20px; line-height: 24px; }
+.aiScanFlow li > span { width: 56px; height: 56px; display: grid; place-items: center; color: var(--blue); background: var(--surface-blue); border-radius: 16px; }
+.aiScanFlow li:nth-child(2) > span { color: var(--mint); background: #dff3eb; }
+.aiScanFlow li:nth-child(3) > span { color: var(--mint); background: #e2f4ef; }
+.aiScanFlow svg { width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.aiScanFlow strong { color: var(--navy); font-size: 14px; line-height: 1.5; }
+@media (max-width: 900px) {
+  .aiUpcomingContent { grid-template-columns: minmax(0,1fr); gap: 24px; }
+  .aiScanFlow { width: min(360px,100%); justify-self: center; }
+}
 .aiFeatureHeading { margin-top: 28px; display: flex; align-items: center; gap: 13px; }
 .aiFeatureHeading .aiFeatureIcon { width: 46px; height: 46px; flex: 0 0 auto; border-radius: 14px; }
 .aiFeatureHeading .aiFeatureIcon i { font-size: 23px; }

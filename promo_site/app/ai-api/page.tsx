@@ -1,9 +1,11 @@
+import { publicPageUrl } from "../../lib/site-seo";
 import type { Metadata } from "next";
 import { CopyLines } from "../copy-lines";
 import { ApiGuideHeader } from "./api-guide-header";
 import { ApiSetupGuide } from "./api-setup-guide";
 
 export const metadata: Metadata = {
+  alternates: { canonical: publicPageUrl("/ai-api") },
   title: "AI API 연결 가이드 | Memorize Me",
   description:
     "무료 API 또는 보유한 API 키를 Memorize Me에 연결하는 3단계 사용 가이드입니다.",

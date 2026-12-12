@@ -520,6 +520,21 @@ export function HomeLanding({ releaseConfig }: HomeLandingProps) {
                 </div>
               </div>
             </div>
+            <aside className={styles.aiUpcoming} aria-labelledby="ai-upcoming-title">
+              <div className={styles.aiUpcomingContent}>
+                <div>
+                  <span className={styles.aiUpcomingBadge}>출시 후 추가 예정</span>
+                  <h3 id="ai-upcoming-title">사진 속 단어를 나만의 단어장으로</h3>
+                  <p>교재나 노트의 단어·뜻·예문을 AI로 추출하고, 필요한 내용만 골라 저장하세요.</p>
+                </div>
+                <ol className={styles.aiScanFlow} aria-label="사진으로 단어장을 만드는 순서">
+                  <li><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 4h-5L7.5 7H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3.5z" /><circle cx="12" cy="13" r="3" /></svg></span><strong>사진 촬영</strong></li>
+                  <li><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.8 6.2L21 12l-6.2 2.8L12 21l-2.8-6.2L3 12l6.2-2.8zM20 2v4m-2-2h4" /></svg></span><strong>AI 추출</strong></li>
+                  <li><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5C9 3 5 3 2 4v16c3-1 7-1 10 1 3-2 7-2 10-1V4c-3-1-7-1-10 1zm0 0v16" /></svg></span><strong>단어장 저장</strong></li>
+                </ol>
+              </div>
+              <p className={styles.aiUpcomingNotice}>비공개 테스트 버전에는 포함되지 않으며, 정식 출시 이후 업데이트로 제공할 예정입니다.</p>
+            </aside>
           </div>
         </section>
 
