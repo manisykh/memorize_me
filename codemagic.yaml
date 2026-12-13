@@ -15,8 +15,9 @@ workflows:
           sh ios/configure_firebase.sh
       - name: Build iOS Simulator
         script: |
+          set -eu
           flutter pub get
-          flutter build ios --simulator --debug
+          flutter build ios --simulator --debug --verbose
           ditto -c -k --keepParent build/ios/iphonesimulator/Runner.app memorize-me-ios-simulator.zip
     artifacts:
       - memorize-me-ios-simulator.zip
