@@ -17,10 +17,13 @@ workflows:
         script: |
           set -eu
           flutter pub get
-          # Apple Silicon 시뮬레이터만 빌드해 다중 아키텍처 검사 실패를 피합니다.
+          # Apple Silicon 전용으로 빌드하고, Runner와 Pods에 시뮬레이터 SDK의 최소 버전을 적용합니다.
           simulator_config=$(mktemp /tmp/memorize-simulator.XXXXXX)
           trap 'rm -f "$simulator_config"' EXIT
-          printf 'ARCHS = arm64\nEXCLUDED_ARCHS[sdk=iphonesimulator*] = x86_64\n' > "$simulator_config"
+          printf '%s\n' \
+            'ARCHS = arm64' \
+            'EXCLUDED_ARCHS[sdk=iphonesimulator*] = x86_64' \
+            'IPHONEOS_DEPLOYMENT_TARGET[sdk=iphonesimulator*] = 15.0' > "$simulator_config"
           XCODE_XCCONFIG_FILE="$simulator_config" flutter build ios --simulator --debug --verbose
           ditto -c -k --keepParent build/ios/iphonesimulator/Runner.app memorize-me-ios-simulator.zip
     artifacts:
