@@ -17,7 +17,11 @@ workflows:
         script: |
           set -eu
           flutter pub get
-          flutter build ios --simulator --debug --verbose
+          # Apple Silicon 시뮬레이터만 빌드해 다중 아키텍처 검사 실패를 피합니다.
+          simulator_config=$(mktemp /tmp/memorize-simulator.XXXXXX)
+          trap 'rm -f "$simulator_config"' EXIT
+          printf 'ARCHS = arm64\nEXCLUDED_ARCHS[sdk=iphonesimulator*] = x86_64\n' > "$simulator_config"
+          XCODE_XCCONFIG_FILE="$simulator_config" flutter build ios --simulator --debug --verbose
           ditto -c -k --keepParent build/ios/iphonesimulator/Runner.app memorize-me-ios-simulator.zip
     artifacts:
       - memorize-me-ios-simulator.zip
