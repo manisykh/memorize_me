@@ -41,3 +41,6 @@ next-env.d.ts
 /.wrangler/
 /outputs/
 /work/
+
+# English modules are generated from the Korean sources and reviewed catalogue.
+/app/en/_generated/

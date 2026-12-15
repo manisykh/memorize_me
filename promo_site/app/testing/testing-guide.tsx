@@ -1,5 +1,6 @@
 "use client";
 
+import { LanguageSwitcher } from "../language-switcher";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import type { ReleaseConfig } from "../../lib/site-release";
@@ -45,10 +46,10 @@ export function TestingGuide({ releaseConfig }: { releaseConfig: ReleaseConfig }
     <header className={styles.header}>
       <div className={styles.headerInner}>
         <Link className={styles.brand} href="/" aria-label="Memorize Me 홈으로 이동"><img src="/app-icon-192.png" width="42" height="42" alt="" /><span>Memorize Me</span></Link>
-        <nav className={styles.desktopNav} aria-label="테스트 안내 메뉴">{links}</nav>
+        <nav className={styles.desktopNav} aria-label="테스트 안내 메뉴">{links}<LanguageSwitcher /></nav>
         <button className={styles.menuButton} type="button" aria-expanded={menuOpen} aria-controls="testing-mobile-menu" onClick={() => setMenuOpen((value) => !value)}><span aria-hidden="true">{menuOpen ? "×" : "☰"}</span><span className={styles.srOnly}>{menuOpen ? "메뉴 닫기" : "메뉴 열기"}</span></button>
       </div>
-      {menuOpen ? <nav id="testing-mobile-menu" className={styles.mobileMenu} aria-label="테스트 안내 모바일 메뉴">{links}</nav> : null}
+      {menuOpen ? <nav id="testing-mobile-menu" className={styles.mobileMenu} aria-label="테스트 안내 모바일 메뉴">{links}<LanguageSwitcher /></nav> : null}
     </header>
 
     <TestingSection config={config} onOpen={setEnrollmentMode} />

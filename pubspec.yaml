@@ -54,6 +54,8 @@ dependencies:
   pdf: ^3.10.8
   printing: ^5.12.0  # PDF 생성 및 공유/인쇄를 쉽게 해주는 패키지
   excel: ^4.0.2      # Excel 파일 생성용 패키지
+  archive: ^3.6.1
+  xml: ^6.6.1
   open_filex: ^4.3.4  # 이 줄을 추가
   intl: ^0.20.2 # 날짜 자동 생성 라이브러리리  
   google_sign_in: ^6.2.1

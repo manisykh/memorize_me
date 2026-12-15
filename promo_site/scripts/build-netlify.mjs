@@ -22,6 +22,7 @@ function run(script, args = []) {
 }
 
 await run(path.join(root, "scripts", "validate-netlify-env.mjs"));
+await run(path.join(root, "scripts", "generate-english.mjs"));
 
 try {
   for (const route of routes) {

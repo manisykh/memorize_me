@@ -1,5 +1,6 @@
 "use client";
 
+import { LanguageSwitcher } from "../language-switcher";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import styles from "../home-v2.module.css";
@@ -32,7 +33,7 @@ export function ApiGuideHeader() {
           <a href="#api-errors">오류 해결</a>
           <Link className={styles.headerPageButton} href="/">홈으로 돌아가기</Link>
           <Link className={`${styles.headerPageButton} ${styles.headerPageButtonPrimary}`} href="/feedback">의견 게시판</Link>
-        </nav>
+        <LanguageSwitcher /></nav>
         <button className={styles.menuButton} type="button" aria-expanded={open} aria-controls="api-guide-mobile-menu" onClick={() => setOpen((value) => !value)}>
           <span aria-hidden="true">{open ? "×" : "☰"}</span>
           <span className={styles.srOnly}>{open ? "메뉴 닫기" : "메뉴 열기"}</span>
@@ -46,7 +47,7 @@ export function ApiGuideHeader() {
           <a href="#api-errors" onClick={closeMenu}>오류 해결</a>
           <Link className={styles.headerPageButton} href="/" onClick={closeMenu}>홈으로 돌아가기</Link>
           <Link className={`${styles.headerPageButton} ${styles.headerPageButtonPrimary}`} href="/feedback" onClick={closeMenu}>의견 게시판</Link>
-        </nav>
+        <LanguageSwitcher /></nav>
       ) : null}
     </header>
   );

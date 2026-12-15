@@ -16,7 +16,10 @@
     "test": "npm run build && node --test tests/rendered-html.test.mjs",
     "test:testing": "node --import ./tests/register-types.mjs --test tests/tester-service.test.ts",
     "lint": "eslint . --ignore-pattern dist --ignore-pattern .next",
-    "db:generate": "drizzle-kit generate"
+    "db:generate": "drizzle-kit generate",
+    "i18n:generate": "node scripts/generate-english.mjs",
+    "predev": "npm run i18n:generate",
+    "prebuild": "npm run i18n:generate"
   },
   "dependencies": {
     "@netlify/blobs": "^11.1.8",

@@ -1,5 +1,6 @@
 "use client";
 
+import { LanguageSwitcher } from "./language-switcher";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import styles from "./home-v2.module.css";
@@ -29,12 +30,12 @@ export function PolicyHeader({ current }: { current?: "privacy" | "account-delet
         <img src="/app-icon-192.png" width="42" height="42" alt="" />
         <span>Memorize Me</span>
       </Link>
-      <nav className={styles.desktopNav} aria-label="정책 페이지 메뉴">{links}</nav>
+      <nav className={styles.desktopNav} aria-label="정책 페이지 메뉴">{links}<LanguageSwitcher /></nav>
       <button className={styles.menuButton} type="button" aria-expanded={open} aria-controls="policy-mobile-menu" onClick={() => setOpen((value) => !value)}>
         <span aria-hidden="true">{open ? "×" : "☰"}</span>
         <span className={styles.srOnly}>{open ? "메뉴 닫기" : "메뉴 열기"}</span>
       </button>
     </div>
-    {open ? <nav id="policy-mobile-menu" className={styles.mobileMenu} aria-label="정책 페이지 모바일 메뉴">{links}</nav> : null}
+    {open ? <nav id="policy-mobile-menu" className={styles.mobileMenu} aria-label="정책 페이지 모바일 메뉴">{links}<LanguageSwitcher /></nav> : null}
   </header>;
 }

@@ -1,5 +1,6 @@
 import { publicPageUrl } from "../../lib/site-seo";
 /* eslint-disable @next/next/no-html-link-for-pages */
+import { LanguageSwitcher } from "../language-switcher";
 import type { Metadata } from "next";
 import { FeedbackBoard } from "./feedback-board";
 import { CopyLines } from "../copy-lines";
@@ -21,7 +22,7 @@ export default function FeedbackPage() {
         </a>
         <nav aria-label="게시판 메뉴">
           <a className={styles.headerPageButton} href="/">홈으로 돌아가기</a>
-        </nav>
+        <LanguageSwitcher /></nav>
       </header>
 
       <section className="feedback-hero">

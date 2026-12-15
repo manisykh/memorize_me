@@ -1,5 +1,6 @@
 "use client";
 
+import { LanguageSwitcher } from "./language-switcher";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent } from "react";
@@ -380,10 +381,10 @@ export function HomeLanding({ releaseConfig }: HomeLandingProps) {
       <header className={styles.header}>
         <div className={styles.headerInner}>
           <a className={styles.brand} href="#top" aria-label="Memorize Me 처음으로"><img src="/app-icon-192.png" width="42" height="42" alt="" /><span>Memorize Me</span></a>
-          <nav className={styles.desktopNav} aria-label="주요 메뉴"><a href="#journey">시작하기</a><a href="#learning">학습 방식</a><a href="#ai">AI 학습</a><a href="#faq">FAQ</a><Link className={styles.headerPageButton} href="/testing">{liveRelease.releaseStatus === "released" ? "출시 안내" : "테스트 안내"}</Link><a className={styles.headerPageButton} href="/ai-api">AI API 연결 가이드</a><a className={`${styles.headerPageButton} ${styles.headerPageButtonPrimary}`} href="/feedback">의견 게시판</a></nav>
+          <nav className={styles.desktopNav} aria-label="주요 메뉴"><a href="#journey">시작하기</a><a href="#learning">학습 방식</a><a href="#ai">AI 학습</a><a href="#faq">FAQ</a><Link className={styles.headerPageButton} href="/testing">{liveRelease.releaseStatus === "released" ? "출시 안내" : "테스트 안내"}</Link><a className={styles.headerPageButton} href="/ai-api">AI API 연결 가이드</a><a className={`${styles.headerPageButton} ${styles.headerPageButtonPrimary}`} href="/feedback">의견 게시판</a><LanguageSwitcher /></nav>
           <button type="button" className={styles.menuButton} aria-expanded={menuOpen} aria-controls="mobile-menu" onClick={() => setMenuOpen((open) => !open)}><span aria-hidden="true">{menuOpen ? "×" : "☰"}</span><span className={styles.srOnly}>{menuOpen ? "메뉴 닫기" : "메뉴 열기"}</span></button>
         </div>
-        {menuOpen ? <nav id="mobile-menu" className={styles.mobileMenu} aria-label="모바일 메뉴"><a href="#journey" onClick={closeMenu}>시작하기</a><a href="#learning" onClick={closeMenu}>학습 방식</a><a href="#ai" onClick={closeMenu}>AI 학습</a><a href="#faq" onClick={closeMenu}>FAQ</a><Link className={styles.headerPageButton} href="/testing" onClick={closeMenu}>{liveRelease.releaseStatus === "released" ? "출시 안내" : "테스트 안내"}</Link><a className={styles.headerPageButton} href="/ai-api" onClick={closeMenu}>AI API 연결 가이드</a><a className={`${styles.headerPageButton} ${styles.headerPageButtonPrimary}`} href="/feedback" onClick={closeMenu}>의견 게시판</a></nav> : null}
+        {menuOpen ? <nav id="mobile-menu" className={styles.mobileMenu} aria-label="모바일 메뉴"><a href="#journey" onClick={closeMenu}>시작하기</a><a href="#learning" onClick={closeMenu}>학습 방식</a><a href="#ai" onClick={closeMenu}>AI 학습</a><a href="#faq" onClick={closeMenu}>FAQ</a><Link className={styles.headerPageButton} href="/testing" onClick={closeMenu}>{liveRelease.releaseStatus === "released" ? "출시 안내" : "테스트 안내"}</Link><a className={styles.headerPageButton} href="/ai-api" onClick={closeMenu}>AI API 연결 가이드</a><a className={`${styles.headerPageButton} ${styles.headerPageButtonPrimary}`} href="/feedback" onClick={closeMenu}>의견 게시판</a><LanguageSwitcher /></nav> : null}
       </header>
 
       <div id="main-content">

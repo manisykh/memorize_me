@@ -1,5 +1,6 @@
 import { publicPageUrl } from "../../lib/site-seo";
 /* eslint-disable @next/next/no-html-link-for-pages */
+import { LanguageSwitcher } from "../language-switcher";
 import type { Metadata } from "next";
 import { CopyLines } from "../copy-lines";
 
@@ -34,7 +35,7 @@ export default function ManualPage() {
           <a href="/">홈으로 돌아가기</a>
           <a className="manual-nav-current" href="/manual">사용자 가이드</a>
           <a className="manual-nav-action" href="/ai-api">AI API 연결</a>
-        </nav>
+        <LanguageSwitcher /></nav>
       </header>
 
       <section className="manual-hero">

@@ -1,5 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { siteUrl } from "../lib/site-seo";
+import { LanguagePreference } from "./language-switcher";
+import "./languages.css";
 import "./globals.css";
 import "./manual.css";
 import "./feedback.css";
@@ -58,16 +60,18 @@ export const viewport: Viewport = {
 
 export default function RootLayout({
   children,
+  locale = "ko",
 }: Readonly<{
   children: React.ReactNode;
+  locale?: "ko" | "en";
 }>) {
   return (
-    <html lang="ko">
+    <html lang={locale}>
       <head>
         <link rel="preload" as="image" href="/media/hero/wordbook-hero-bg-v1.webp" type="image/webp" media="(min-width: 621px)" fetchPriority="high" />
         <link rel="preload" as="image" href="/media/hero/wordbook-hero-bg-mobile-v1.webp" type="image/webp" media="(max-width: 620px)" fetchPriority="high" />
       </head>
-      <body>{children}</body>
+      <body><LanguagePreference />{children}</body>
     </html>
   );
 }
