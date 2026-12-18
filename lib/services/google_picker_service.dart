@@ -1,4 +1,5 @@
 import 'package:flutter/services.dart';
+import 'package:flutter/foundation.dart';
 
 import '../providers/auth_provider.dart';
 
@@ -42,7 +43,14 @@ class GooglePickerService {
     if (accessToken == null || accessToken.isEmpty) {
       throw Exception('선택한 Google Drive 파일의 접근 권한을 확인하지 못했습니다.');
     }
-    _authProvider.usePickerAccessToken(accessToken);
+    if (_authProvider.currentUser?.email != user.email) {
+      throw Exception('연결한 Google 계정이 변경되었습니다. 다시 선택해주세요.');
+    }
+    // iOS 브라우저에서 다른 계정을 고를 수 있어 토큰은 선택한 시트에만 사용합니다.
+    _authProvider.usePickerAccessToken(
+      accessToken,
+      spreadsheetId: defaultTargetPlatform == TargetPlatform.iOS ? id : null,
+    );
 
     return PickedSpreadsheet(
       id: id,

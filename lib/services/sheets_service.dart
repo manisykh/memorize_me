@@ -14,7 +14,7 @@ class SheetsService {
   Future<String?> getSpreadsheetTitle(String spreadsheetId) async {
     auth.AuthClient? client;
     try {
-      client = await _authProvider.getAuthenticatedClient();
+      client = await _authProvider.getAuthenticatedClient(spreadsheetId: spreadsheetId);
       if (client == null) {
         throw Exception('Google 로그인이 필요합니다.');
       }
@@ -36,7 +36,7 @@ class SheetsService {
   Future<List<sheets.Sheet>> getSheetInfo(String spreadsheetId) async {
     auth.AuthClient? client;
     try {
-      client = await _authProvider.getAuthenticatedClient();
+      client = await _authProvider.getAuthenticatedClient(spreadsheetId: spreadsheetId);
       if (client == null) {
         throw Exception('Google 로그인이 필요합니다.');
       }
@@ -67,7 +67,7 @@ class SheetsService {
   ) async {
     auth.AuthClient? client;
     try {
-      client = await _authProvider.getAuthenticatedClient();
+      client = await _authProvider.getAuthenticatedClient(spreadsheetId: spreadsheetId);
       if (client == null) {
         throw Exception('Google 로그인이 필요합니다.');
       }
@@ -109,7 +109,7 @@ class SheetsService {
     };
 
     try {
-      client = await _authProvider.getAuthenticatedClient();
+      client = await _authProvider.getAuthenticatedClient(spreadsheetId: spreadsheetId);
       diagnosis['steps']['authentication'] = client != null;
       if (client == null) return diagnosis;
 

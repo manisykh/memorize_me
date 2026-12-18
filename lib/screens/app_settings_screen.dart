@@ -1,4 +1,5 @@
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -64,7 +65,7 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
     final accountStatus =
         authProvider.isGoogleDriveConnected
             ? '연결됨'
-            : authProvider.hasGoogleCloudIdentity
+            : authProvider.hasCloudIdentity
             ? '계정 보관됨'
             : '연결 필요';
 
@@ -391,7 +392,8 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
     final entitlement = context.watch<EntitlementProvider>();
     final googleUser = authProvider.currentUser;
     final isConnected = authProvider.isGoogleDriveConnected;
-    final hasCloudIdentity = authProvider.hasGoogleCloudIdentity;
+    final hasCloudIdentity = authProvider.hasCloudIdentity;
+    final hasAppleIdentity = authProvider.hasAppleCloudIdentity;
     final isFounding =
         entitlement.isFoundingMember && entitlement.isServerConfirmed;
     final isProtected = isFounding && hasCloudIdentity;
@@ -399,7 +401,9 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
         _isAccountActionRunning ||
         authProvider.isLoading ||
         entitlement.loading;
-    final accountEmail = googleUser?.email ?? authProvider.cloudIdentityEmail;
+    final accountEmail =
+        (hasAppleIdentity ? authProvider.cloudIdentityEmail : googleUser?.email) ??
+        authProvider.cloudIdentityEmail;
 
     final foundingTitle =
         isProtected
@@ -411,9 +415,9 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
             : '초기 사용자 혜택 등록 준비 중';
     final foundingDescription =
         isProtected
-            ? '${accountEmail ?? 'Google 계정'}에 연결되어 다른 기기에서 복원할 수 있습니다.'
+            ? '${accountEmail ?? (hasAppleIdentity ? 'Apple 계정' : 'Google 계정')}에 연결되어 다른 기기에서 복원할 수 있습니다.'
             : isFounding
-            ? '현재 기기에서 사용할 수 있습니다. Google 계정에 연결하면 다른 기기에서도 복원할 수 있습니다.'
+            ? '현재 기기에서 사용할 수 있습니다. 계정에 연결하면 다른 기기에서도 복원할 수 있습니다.'
             : '네트워크 연결 후 자동으로 등록 상태를 확인합니다.';
 
     return Padding(
@@ -444,6 +448,8 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
                     Text(
                       isConnected
                           ? googleUser?.displayName ?? 'Google 계정 연결됨'
+                          : hasAppleIdentity
+                          ? 'Apple 계정 연결됨'
                           : hasCloudIdentity
                           ? 'Google Drive 연결 해제됨'
                           : 'Google 계정 연결',
@@ -580,9 +586,30 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
                         height: 19,
                       ),
               label: Text(
-                hasCloudIdentity ? 'Google Drive 다시 연결' : 'Google 계정 연결',
+                authProvider.hasGoogleCloudIdentity
+                    ? 'Google Drive 다시 연결'
+                    : 'Google 계정 연결',
               ),
             ),
+          if (defaultTargetPlatform == TargetPlatform.iOS && !hasAppleIdentity) ...[
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              icon: const Icon(Icons.apple),
+              label: Text(hasCloudIdentity ? '기존 계정에 Apple 연결' : 'Apple로 로그인'),
+              onPressed: isBusy ? null : () async {
+                setState(() => _isAccountActionRunning = true);
+                try {
+                  await authProvider.signInWithApple();
+                  await entitlement.refresh();
+                  if (mounted) _showMessage('Apple 계정이 연결되었습니다.');
+                } catch (error) {
+                  if (mounted) _showMessage(_readableError(error));
+                } finally {
+                  if (mounted) setState(() => _isAccountActionRunning = false);
+                }
+              },
+            ),
+          ],
           const SizedBox(height: 6),
           Divider(color: colors.outlineVariant),
           TextButton.icon(

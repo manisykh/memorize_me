@@ -14,6 +14,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:share_plus/share_plus.dart';
+import 'file_share_service.dart';
 
 import '../models/ai_quiz_model.dart';
 import '../models/word_model.dart';
@@ -754,9 +755,7 @@ class TestSheetService {
       }
     }
     if (share) {
-      await SharePlus.instance.share(
-        ShareParams(files: files, text: exportTitle),
-      );
+      await shareStudyFiles(files, exportTitle);
     } else {
       await OpenFilex.open(files.first.path);
     }
@@ -1388,7 +1387,7 @@ class TestSheetService {
       await file.writeAsBytes(bytesList[i]);
       xFiles.add(XFile(path));
     }
-    await SharePlus.instance.share(ShareParams(files: xFiles, text: subject));
+    await shareStudyFiles(xFiles, subject);
   }
 
   Future<void> _shareFile(
