@@ -1,3 +1,5 @@
+import '../config/app_config.dart';
+import '../widgets/backup_controls.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -105,7 +107,15 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
               _SettingsGroup(
                 identity: identity,
                 children: [
-                  _SettingsIdentityRow(
+                  if (AppConfig.enableLocalBackup)
+                    BackupControls(
+                      leading: _SettingsIconBadge(
+                        icon: CupertinoIcons.archivebox,
+                        color: identity.primaryAction,
+                        background: identity.softInfo,
+                      ),
+                    ),
+                  if (AppConfig.personal) _SettingsIdentityRow(
                     identity: identity,
                     leading:
                         googleUser != null
@@ -200,7 +210,7 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
                         ),
                     expandedChild: _buildSoundSettingsSection(),
                   ),
-                  _SettingsIdentityRow(
+                  if (AppConfig.enableAiQuiz) _SettingsIdentityRow(
                     identity: identity,
                     leading: _SettingsIconBadge(
                       icon: CupertinoIcons.sparkles,

@@ -1,7 +1,9 @@
+import '../config/app_config.dart';
 // lib/services/test_sheet_service.dart
 
 import 'dart:convert';
 import 'dart:io';
+import 'platform_files.dart';
 import 'dart:math';
 
 import 'package:excel/excel.dart';
@@ -323,39 +325,18 @@ class TestSheetService {
     final baseFileName = title.replaceAll(RegExp(r'[\\/:*?"<>|]'), '_');
 
     if (settings.exportOption == ExportOption.both) {
-      final questionsBytes = await _generateSingleWordTestPdf(
-        title,
-        testData,
-        font,
-        boldFont,
-        settings,
-        isAnswerSheet: false,
-      );
-      final answersBytes = await _generateSingleWordTestPdf(
-        '$title - 정답',
-        testData,
-        font,
-        boldFont,
-        settings,
-        isAnswerSheet: true,
-      );
-      final questionFileName = '$baseFileName.pdf';
-      final answerFileName = '${baseFileName}_answers.pdf';
-
-      if (share) {
-        await _shareFiles(
-          [questionFileName, answerFileName],
-          [questionsBytes, answersBytes],
-          title,
-        );
+      // 문제 수가 많아도 해답지는 항상 마지막 문제 다음 장에서 시작한다.
+      final document = pw.Document();
+      await _generateSingleWordTestPdf(title, testData, font, boldFont, settings,
+          isAnswerSheet: false, document: document, finish: false);
+      final bytes = await _generateSingleWordTestPdf('$title - 정답', testData, font, boldFont, settings,
+          isAnswerSheet: true, document: document);
+      if (share || kIsWeb) {
+        await _shareFile('$baseFileName.pdf', bytes, title);
       } else {
-        assert(
-          savePath != null,
-          'Save path must be provided when not sharing.',
-        );
-        await _saveFileToPath('$savePath/$questionFileName', questionsBytes);
-        await _saveFileToPath('$savePath/$answerFileName', answersBytes);
-        if (openAfterSave) OpenFilex.open('$savePath/$questionFileName');
+        final path = '$savePath/$baseFileName.pdf';
+        await _saveFileToPath(path, bytes);
+        if (openAfterSave) OpenFilex.open(path);
       }
     } else {
       final isAnswerOnly = settings.exportOption == ExportOption.answersOnly;
@@ -370,7 +351,7 @@ class TestSheetService {
       );
       final fileName = '$baseFileName.pdf';
 
-      if (share) {
+      if (share || kIsWeb) {
         await _shareFile(fileName, bytes, title);
       } else {
         assert(
@@ -395,7 +376,7 @@ class TestSheetService {
     final bytes = _generateExcelBytes(allWords, settings);
     if (bytes != null) {
       final fileName = '${_safeFileName(title)}.xlsx';
-      if (share) {
+      if (share || kIsWeb) {
         await _shareFile(fileName, bytes, title);
       } else {
         assert(
@@ -424,7 +405,7 @@ class TestSheetService {
     final bytes = utf8.encode(html);
     final fileName = '${_safeFileName(title)}.html';
 
-    if (share) {
+    if (share || kIsWeb) {
       await _shareFile(fileName, bytes, title);
     } else {
       assert(savePath != null, 'Save path must be provided when not sharing.');
@@ -441,8 +422,13 @@ class TestSheetService {
     pw.Font boldFont,
     AppSettings settings, {
     required bool isAnswerSheet,
+    pw.Document? document,
+    bool finish = true,
   }) async {
-    final pdfDoc = pw.Document();
+    final pdfDoc = document ?? pw.Document();
+    final logo = AppConfig.enableCustomExamHeader
+        ? pw.MemoryImage((await rootBundle.load(AppConfig.logoAssetPath)).buffer.asUint8List())
+        : null;
     final date = DateFormat('yyyy년 MM월 dd일').format(DateTime.now());
     final double fontSize = settings.fontSize;
 
@@ -457,6 +443,7 @@ class TestSheetService {
               child: pw.Row(
                 mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                 children: [
+                  if (logo != null) pw.Row(children: [pw.Image(logo, width: 22, height: 22), pw.Text(AppConfig.appName)]),
                   pw.Text(
                     docTitle,
                     style: pw.TextStyle(
@@ -596,12 +583,14 @@ class TestSheetService {
         },
       ),
     );
+    if (!finish) return Uint8List(0);
     return pdfDoc.save();
   }
 
   List<int>? _generateExcelBytes(List<Word> allWords, AppSettings settings) {
     final testData = prepareTestData(allWords, settings);
     if (testData.isEmpty) throw Exception("시험지를 생성할 단어가 없습니다.");
+    final offset = AppConfig.enableCustomExamHeader ? 1 : 0;
     var excel = Excel.createExcel();
     final excelFontSize = settings.fontSize.round().clamp(8, 20).toInt();
     CellStyle headerStyle = CellStyle(
@@ -618,6 +607,7 @@ class TestSheetService {
     );
     if (settings.exportOption != ExportOption.answersOnly) {
       Sheet testSheet = excel['시험지'];
+      if (offset == 1) testSheet.appendRow([TextCellValue(AppConfig.appName)]);
       testSheet.appendRow([
         TextCellValue('번호'),
         TextCellValue('유형'),
@@ -628,7 +618,7 @@ class TestSheetService {
       ]);
       for (var i = 0; i < 6; i++) {
         testSheet
-            .cell(CellIndex.indexByColumnRow(columnIndex: i, rowIndex: 0))
+            .cell(CellIndex.indexByColumnRow(columnIndex: i, rowIndex: offset))
             .cellStyle = headerStyle;
       }
       for (int i = 0; i < testData.length; i++) {
@@ -655,7 +645,7 @@ class TestSheetService {
               .cell(
                 CellIndex.indexByColumnRow(
                   columnIndex: column,
-                  rowIndex: i + 1,
+                  rowIndex: i + 1 + offset,
                 ),
               )
               .cellStyle = bodyStyle;
@@ -670,6 +660,7 @@ class TestSheetService {
     }
     if (settings.exportOption != ExportOption.testOnly) {
       Sheet answerSheet = excel['답안지'];
+      if (offset == 1) answerSheet.appendRow([TextCellValue(AppConfig.appName)]);
       answerSheet.appendRow([
         TextCellValue('번호'),
         TextCellValue('유형'),
@@ -677,7 +668,7 @@ class TestSheetService {
       ]);
       for (var i = 0; i < 3; i++) {
         answerSheet
-            .cell(CellIndex.indexByColumnRow(columnIndex: i, rowIndex: 0))
+            .cell(CellIndex.indexByColumnRow(columnIndex: i, rowIndex: offset))
             .cellStyle = headerStyle;
       }
       for (int i = 0; i < testData.length; i++) {
@@ -693,7 +684,7 @@ class TestSheetService {
               .cell(
                 CellIndex.indexByColumnRow(
                   columnIndex: column,
-                  rowIndex: i + 1,
+                  rowIndex: i + 1 + offset,
                 ),
               )
               .cellStyle = bodyStyle;
@@ -721,11 +712,11 @@ class TestSheetService {
       'assets/fonts/NotoSansKR-Regular.ttf',
     );
     final boldFont = await rootBundle.load('assets/fonts/NotoSansKR-Bold.ttf');
-    final parent =
+    final parent = kIsWeb ? null :
         share
             ? await getTemporaryDirectory()
             : await getApplicationDocumentsDirectory();
-    final directory = await Directory(
+    final directory = parent == null ? null : await Directory(
       p.join(parent.path, 'ai-pdf-${DateTime.now().microsecondsSinceEpoch}'),
     ).create(recursive: true);
     final files = <XFile>[];
@@ -749,12 +740,14 @@ class TestSheetService {
       // Save each completed part before generating the next one, instead of
       // retaining every merged quiz PDF (and font buffer) in memory together.
       for (final generatedFile in generated) {
+        if (directory == null) { download(generatedFile.name, Uint8List.fromList(generatedFile.bytes)); continue; }
         final file = File(p.join(directory.path, generatedFile.name));
         await file.writeAsBytes(generatedFile.bytes);
         files.add(XFile(file.path, mimeType: 'application/pdf'));
       }
     }
-    if (share) {
+    if (kIsWeb) return;
+    if (share || kIsWeb) {
       await shareStudyFiles(files, exportTitle);
     } else {
       await OpenFilex.open(files.first.path);
@@ -771,7 +764,7 @@ class TestSheetService {
     final bytes = utf8.encode(html);
     final fileName = '${_safeFileName(title)}.html';
 
-    if (share) {
+    if (share || kIsWeb) {
       await _shareFile(fileName, bytes, title);
     } else {
       final directory =
@@ -884,7 +877,7 @@ class TestSheetService {
     required String mode,
     double? fontSize,
   }) {
-    final safeTitle = _htmlEscape.convert(title);
+    final safeTitle = _htmlEscape.convert(AppConfig.enableCustomExamHeader ? '${AppConfig.appName} · $title' : title);
     final safeSubtitle = _htmlEscape.convert(subtitle);
     final safeDataJson = dataJson.replaceAll('</script>', '<\\/script>');
     final htmlFontSize = (fontSize ?? 16).clamp(8, 20).toStringAsFixed(0);
@@ -1379,6 +1372,12 @@ class TestSheetService {
     List<Uint8List> bytesList,
     String subject,
   ) async {
+    if (kIsWeb) {
+      for (var i = 0; i < fileNames.length; i++) {
+        download(fileNames[i], bytesList[i]);
+      }
+      return;
+    }
     final directory = await getTemporaryDirectory();
     final xFiles = <XFile>[];
     for (int i = 0; i < fileNames.length; i++) {

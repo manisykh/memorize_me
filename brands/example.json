@@ -1,0 +1,11 @@
+{
+  "APP_PROFILE": "standard",
+  "APP_NAME": "Example Academy",
+  "ACADEMY_CODE": "EXAMPLE",
+  "ANDROID_APP_ID": "com.example.academy.study",
+  "IOS_BUNDLE_ID": "com.example.academy.study",
+  "LOGO_ASSET": "assets/icons/icon_1.png",
+  "PRIMARY_COLOR": "0xff17396d",
+  "SECONDARY_COLOR": "0xff087466",
+  "GOOGLE_OAUTH": false
+}

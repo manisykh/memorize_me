@@ -1,3 +1,4 @@
+import '../config/app_config.dart';
 import 'package:firebase_remote_config/firebase_remote_config.dart';
 import 'package:flutter/foundation.dart';
 
@@ -168,6 +169,10 @@ class AppConfigService extends ChangeNotifier {
           : _defaultString('ai_provider_catalog_verified_at');
 
   Future<void> initialize() {
+    if (!AppConfig.personal) {
+      _initialized = true;
+      return Future.value();
+    }
     return _initializationFuture ??= _initialize();
   }
 

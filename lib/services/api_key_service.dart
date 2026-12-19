@@ -1,6 +1,7 @@
 // lib/services/api_key_service.dart (새 파일)
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 
 // 어떤 AI 제공자인지 구분하기 위한 Enum
 enum AiProvider {
@@ -321,6 +322,8 @@ extension AiProviderInfo on AiProvider {
 }
 
 class ApiKeyService {
+  // 공용 PC에 개인 키를 남기지 않도록 웹에서는 메모리에만 보관한다.
+  final _session = <AiProvider,String>{};
   final _storage = const FlutterSecureStorage();
 
   // 프로바이더별 키 이름 정의
@@ -330,16 +333,19 @@ class ApiKeyService {
 
   // API 키 저장
   Future<void> saveApiKey(AiProvider provider, String apiKey) async {
+    if (kIsWeb) { _session[provider] = apiKey; return; }
     await _storage.write(key: _keyName(provider), value: apiKey);
   }
 
   // API 키 불러오기
   Future<String?> getApiKey(AiProvider provider) async {
+    if (kIsWeb) return _session[provider];
     return await _storage.read(key: _keyName(provider));
   }
 
   // API 키 삭제 (선택적 기능)
   Future<void> deleteApiKey(AiProvider provider) async {
+    if (kIsWeb) { _session.remove(provider); return; }
     await _storage.delete(key: _keyName(provider));
   }
 }

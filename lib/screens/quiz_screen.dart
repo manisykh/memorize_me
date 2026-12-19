@@ -1,8 +1,10 @@
+import '../config/app_config.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'dart:async';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/cupertino.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
@@ -605,15 +607,15 @@ class _QuizScreenState extends State<QuizScreen> {
     setState(() => _isLoading = true);
     try {
       String? savePath;
-      final share = action == _ExportAction.share;
-      if (action == _ExportAction.download) {
+      final share = kIsWeb || action == _ExportAction.share;
+      if (!kIsWeb && action == _ExportAction.download) {
         savePath = await FilePicker.platform.getDirectoryPath();
         if (savePath == null) {
           if (!mounted) return;
           setState(() => _isLoading = false);
           return;
         }
-      } else if (action == _ExportAction.open) {
+      } else if (!kIsWeb && action == _ExportAction.open) {
         savePath = (await getTemporaryDirectory()).path;
       }
       if (type == 'pdf') {
@@ -650,7 +652,7 @@ class _QuizScreenState extends State<QuizScreen> {
           source: 'quiz_sheet',
         );
       }
-      if (action == _ExportAction.download && mounted) {
+      if (!kIsWeb && action == _ExportAction.download && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('파일이 성공적으로 저장되었습니다.\n경로: $savePath')),
         );
@@ -902,6 +904,7 @@ class _QuizScreenState extends State<QuizScreen> {
           ),
         ),
         const SizedBox(height: 26),
+        if (AppConfig.enableExamExport) ...[
         _buildQuizSectionTitle(theme, identity, '기타 도구'),
         const SizedBox(height: 10),
         Container(
@@ -915,17 +918,15 @@ class _QuizScreenState extends State<QuizScreen> {
             theme: theme,
             identity: identity,
             title: '시험지 만들기',
-            description:
-                kIsWeb
-                    ? '웹에서는 시험지 내보내기를 지원하지 않습니다.'
-                    : 'PDF · Excel · HTML로 내보냅니다.',
-            countText: kIsWeb ? '웹 미지원' : '',
+            description: 'PDF · Excel · HTML로 내보냅니다.',
+            countText: '',
             icon: CupertinoIcons.doc_text,
             accentColor: const Color(0xFF7C4DFF),
-            enabled: !kIsWeb,
-            onTap: kIsWeb ? null : () => _changeMode(QuizMode.exportSheet),
+            enabled: true,
+            onTap: () => _changeMode(QuizMode.exportSheet),
           ),
         ),
+        ],
       ],
     );
   }

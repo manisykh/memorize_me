@@ -212,6 +212,13 @@ class WordbookManager extends ChangeNotifier {
     }
   }
 
+  Future<void> refreshAfterRestore() async {
+    await _loadWordbooks();
+    if (_activeWordbook == null && _wordbooks.isNotEmpty) {
+      await setActiveWordbook(_wordbooks.first);
+    }
+  }
+
   Future<void> _loadWordbooks({bool shouldNotify = true}) async {
     _wordbooks = await _dbService.getWordbooks();
     _statsRevision++;
@@ -816,12 +823,11 @@ class WordbookManager extends ChangeNotifier {
     return searchResults;
   }
 
-  Future<void> createNewWordbookFromCsv(BuildContext context) async {
+  Future<void> createNewWordbookFromCsv(BuildContext context, {String? publicUrl}) async {
     _setLoading(true);
     try {
-      final imported = await const LocalWordFileService().pickAndPreview(
-        context,
-      );
+      const service = LocalWordFileService();
+      final imported = publicUrl == null ? await service.pickAndPreview(context) : await service.publicSheet(context, publicUrl);
       if (imported == null) return;
       final words = imported.words;
 

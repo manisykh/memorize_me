@@ -1,3 +1,4 @@
+import '../config/app_config.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
@@ -11,7 +12,7 @@ class OnboardingScreen extends StatefulWidget {
 }
 
 class _OnboardingScreenState extends State<OnboardingScreen> {
-  static const _pageCount = 5;
+  static const _pageCount = AppConfig.enableAiQuiz ? 5 : 4;
   final PageController _controller = PageController();
   int _page = 0;
 
@@ -83,7 +84,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                           artwork: _SrsArtwork(),
                           footnote: '학습 결과에 따라 일정이 자동으로 달라져요.',
                         ),
-                        _OnboardingPage(
+                        if (AppConfig.enableAiQuiz) _OnboardingPage(
                           firstTitle: '내 API로',
                           secondTitle: 'AI 학습을 더해요',
                           subtitle: '무료 API 또는 보유한 키를 안전하게 연결하세요.',
@@ -155,7 +156,7 @@ class _Header extends StatelessWidget {
           ),
           const SizedBox(width: 13),
           const Text(
-            'Memorize Me',
+            AppConfig.appName,
             style: TextStyle(
               color: _Palette.green,
               fontSize: 20,
@@ -197,10 +198,10 @@ class _TopProgress extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Semantics(
-    label: '${current + 1} / 5',
+    label: '${current + 1} / ${_OnboardingScreenState._pageCount}',
     child: Row(
       mainAxisAlignment: MainAxisAlignment.center,
-      children: List.generate(5, (index) {
+      children: List.generate(_OnboardingScreenState._pageCount, (index) {
         final active = index <= current;
         return AnimatedContainer(
           duration: const Duration(milliseconds: 180),
@@ -1053,7 +1054,7 @@ class _Footer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final last = current == 4;
+    final last = current == _OnboardingScreenState._pageCount - 1;
     return Padding(
       padding: EdgeInsets.fromLTRB(22, compact ? 7 : 11, 22, compact ? 10 : 16),
       child: Column(

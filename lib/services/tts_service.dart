@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'dart:io' show Platform;
+
 
 class _TtsTask {
   final Map<String, String>? voice;
@@ -26,7 +26,7 @@ class TtsService {
 
   Future<void> _initTts() async {
     _flutterTts.setCompletionHandler(() => _speakNextInQueue());
-    if (Platform.isIOS) {
+    if (defaultTargetPlatform == TargetPlatform.iOS) {
       await _flutterTts.setSharedInstance(true);
       await _flutterTts
           .setIosAudioCategory(IosTextToSpeechAudioCategory.playback, [

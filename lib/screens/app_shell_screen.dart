@@ -1,6 +1,8 @@
+import '../config/app_config.dart';
 import 'dart:math';
 
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:provider/provider.dart';
@@ -42,6 +44,8 @@ import 'quiz_screen.dart';
 import 'srs_status_screen.dart';
 import 'wordbook_management_screen.dart';
 import 'photo_word_import_screen.dart';
+
+final _visibleTabs = _ShellTab.values.where((tab) => AppConfig.enableAiQuiz || tab != _ShellTab.ai).toList();
 
 enum _ShellTab { home, review, stats, calendar, ai, settings }
 
@@ -209,7 +213,7 @@ class _AppShellScreenState extends State<AppShellScreen> with RestorationMixin {
   void initState() {
     super.initState();
     _tabScrollControllers = {
-      for (final tab in _ShellTab.values) tab: ScrollController(),
+      for (final tab in _visibleTabs) tab: ScrollController(),
     };
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!_tabRestoredFromState) _restoreLastTab();
@@ -224,8 +228,8 @@ class _AppShellScreenState extends State<AppShellScreen> with RestorationMixin {
   void restoreState(RestorationBucket? oldBucket, bool initialRestore) {
     registerForRestoration(_restoredTabIndex, 'selected_tab');
     if (_restoredTabIndex.value >= 0 &&
-        _restoredTabIndex.value < _ShellTab.values.length) {
-      _currentTab = _ShellTab.values[_restoredTabIndex.value];
+        _restoredTabIndex.value < _visibleTabs.length) {
+      _currentTab = _visibleTabs[_restoredTabIndex.value];
       _tabRestoredFromState = _restoredTabIndex.value != 0;
     }
   }
@@ -244,7 +248,7 @@ class _AppShellScreenState extends State<AppShellScreen> with RestorationMixin {
     final tabName = prefs.getString(_lastShellTabKey);
     if (tabName == null || _tabRestoredFromState) return;
 
-    for (final tab in _ShellTab.values) {
+    for (final tab in _visibleTabs) {
       if (tab.name == tabName) {
         if (!mounted) return;
         setState(() {
@@ -257,7 +261,7 @@ class _AppShellScreenState extends State<AppShellScreen> with RestorationMixin {
   }
 
   void _selectTab(int index) {
-    final nextTab = _ShellTab.values[index];
+    final nextTab = _visibleTabs[index];
     if (nextTab == _currentTab) {
       _scrollTabToTop(nextTab);
       return;
@@ -288,7 +292,7 @@ class _AppShellScreenState extends State<AppShellScreen> with RestorationMixin {
   void _openCalendarOn(DateTime date, bool usePlanScope) {
     _calendarTargetDate = studyDay(date);
     _calendarPlanScope = usePlanScope;
-    _selectTab(_ShellTab.values.indexOf(_ShellTab.calendar));
+    _selectTab(_visibleTabs.indexOf(_ShellTab.calendar));
   }
 
   Future<void> _maybeShowFirstRunGuide() async {
@@ -615,7 +619,7 @@ class _AppShellScreenState extends State<AppShellScreen> with RestorationMixin {
             elevation: 0,
             surfaceTintColor: Colors.transparent,
             indicatorColor: Colors.transparent,
-            selectedIndex: _ShellTab.values.indexOf(_currentTab),
+            selectedIndex: _visibleTabs.indexOf(_currentTab),
             height: 72,
             labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
             onDestinationSelected: _selectTab,
@@ -636,7 +640,7 @@ class _AppShellScreenState extends State<AppShellScreen> with RestorationMixin {
                 icon: Icon(CupertinoIcons.calendar),
                 label: '달력',
               ),
-              NavigationDestination(
+              if (AppConfig.enableAiQuiz) NavigationDestination(
                 icon: Icon(CupertinoIcons.sparkles),
                 label: 'AI 학습',
               ),
@@ -1182,7 +1186,7 @@ class _HomeIdentityHeader extends StatelessWidget {
           ),
           clipBehavior: Clip.antiAlias,
           child: Image.asset(
-            'assets/icons/icon_1.png',
+            AppConfig.personal ? 'assets/icons/icon_1.png' : AppConfig.logoAssetPath,
             fit: BoxFit.cover,
             filterQuality: FilterQuality.high,
           ),
@@ -1190,7 +1194,7 @@ class _HomeIdentityHeader extends StatelessWidget {
         const SizedBox(width: 11),
         Expanded(
           child: Text(
-            'Memorize Me',
+            AppConfig.appName,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: theme.textTheme.titleLarge?.copyWith(
@@ -4939,7 +4943,7 @@ class _BloomAiLearningTab extends _AiLearningTab {
             ),
           ),
           const SizedBox(height: 12),
-          _BloomFeatureCard(
+          if (!kIsWeb) _BloomFeatureCard(
             title: 'AI 단어장 스캔',
             subtitle: '사진 속 단어·뜻·예문 가져오기',
             subtitleMaxLines: 1,

@@ -1,5 +1,5 @@
 import 'dart:convert';
-import 'dart:io';
+import 'public_sheets_service.dart';
 
 import 'package:archive/archive.dart';
 import 'package:csv/csv.dart';
@@ -38,7 +38,7 @@ class LocalWordFileService {
 
     final file = picked.files.single;
     final extension = p.extension(file.name).toLowerCase();
-    final bytes = file.bytes ?? (file.path == null ? null : await File(file.path!).readAsBytes());
+    final bytes = file.bytes;
     if (bytes == null) throw StateError('선택한 파일을 읽을 수 없습니다.');
 
     final sheets = <String, List<List<Object?>>>{};
@@ -49,6 +49,17 @@ class LocalWordFileService {
       sheets.addAll(parseXlsx(bytes));
     }
 
+    if (!context.mounted) return null;
+    return preview(context,sheets,p.basenameWithoutExtension(file.name),extension == '.xlsx' ? 'xlsx' : 'csv');
+  }
+
+  Future<LocalWordFileImport?> publicSheet(BuildContext context, String url) async {
+    final rows = await PublicSheetsService.read(url);
+    if (!context.mounted) return null;
+    return preview(context, {'Sheet':rows},'Google Sheets','publicSheet');
+  }
+
+  Future<LocalWordFileImport?> preview(BuildContext context,Map<String,List<List<Object?>>> sheets,String name,String type) async {
     if (sheets.isEmpty) throw StateError('가져올 수 있는 데이터가 없습니다.');
     if (!context.mounted) return null;
     final selection = await showWordImportMappingDialog(context, sheets: sheets);
@@ -64,8 +75,8 @@ class LocalWordFileService {
     );
 
     return LocalWordFileImport(
-      fileName: p.basenameWithoutExtension(file.name),
-      fileType: extension == '.xlsx' ? 'xlsx' : 'csv',
+      fileName: name,
+      fileType: type,
       words: words,
     );
   }

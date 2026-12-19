@@ -83,6 +83,8 @@ dependencies:
   image: ^4.3.0
   camera: ^0.12.2
   crypto: ^3.0.8
+  sqflite_common_ffi_web: ^1.2.2
+  web: ^1.1.1
 
 
 dev_dependencies:

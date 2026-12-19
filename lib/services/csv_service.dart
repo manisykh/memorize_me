@@ -1,6 +1,9 @@
 // services/csv_service.dart
 
+import 'dart:convert';
 import 'dart:io';
+import 'platform_files.dart';
+import 'package:flutter/foundation.dart' show kIsWeb, Uint8List;
 import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:csv/csv.dart';
@@ -99,6 +102,7 @@ class CsvService {
       ),
     ];
     final String csvString = const ListToCsvConverter().convert(data);
+    if (kIsWeb) {download('words.csv', Uint8List.fromList(utf8.encode(csvString))); return;}
     final path = '${(await getTemporaryDirectory()).path}/words_export.csv';
     await File(path).writeAsString(csvString);
     await shareStudyFiles([XFile(path)], '내보낸 단어장');

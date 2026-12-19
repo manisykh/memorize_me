@@ -23,11 +23,17 @@
     <uses-permission android:name="android.permission.ACCESS_ADSERVICES_ATTRIBUTION" tools:node="remove"/>
 
     <application
-        android:label="Memorize Me"
+        android:label="${brandLabel}"
         android:name="${applicationName}"
         android:icon="@mipmap/launcher_icon"
         android:allowBackup="false"
         android:usesCleartextTraffic="false">
+        <provider android:name="com.google.firebase.provider.FirebaseInitProvider"
+            android:authorities="${applicationId}.firebaseinitprovider"
+            android:enabled="${firebaseEnabled}" tools:replace="android:enabled"/>
+        <meta-data android:name="firebase_analytics_collection_enabled" android:value="${firebaseEnabled}"/>
+        <meta-data android:name="firebase_crashlytics_collection_enabled" android:value="${firebaseEnabled}"/>
+
         <!-- Keep usage analytics while disabling advertising ID collection and
              personalized advertising signals, including on older Android versions. -->
         <meta-data

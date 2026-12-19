@@ -1,11 +1,13 @@
+import '../config/app_config.dart';
 import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:flutter/foundation.dart';
 
 class AnalyticsService {
   AnalyticsService({FirebaseAnalytics? analytics})
-    : _analytics = analytics ?? FirebaseAnalytics.instance;
+    : _override = analytics;
 
-  final FirebaseAnalytics _analytics;
+  final FirebaseAnalytics? _override;
+  FirebaseAnalytics get _analytics => _override ?? FirebaseAnalytics.instance;
 
   FirebaseAnalyticsObserver get observer => FirebaseAnalyticsObserver(analytics: _analytics);
 
@@ -80,6 +82,7 @@ class AnalyticsService {
   }
 
   Future<void> _safe(Future<void> Function() action) async {
+    if (!AppConfig.personal) return;
     try {
       await action();
     } catch (error) {

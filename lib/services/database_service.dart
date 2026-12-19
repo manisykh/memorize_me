@@ -1,6 +1,6 @@
 // lib/services/database_service.dart
 
-import 'dart:io';
+
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
@@ -12,6 +12,9 @@ import '../models/wordbook_model.dart';
 import '../models/photo_import_job.dart';
 
 class DatabaseService {
+  // 웹에서는 OS 경로 대신 IndexedDB의 논리 이름을 사용한다.
+  Future<String> _path(String name) async => kIsWeb ? name : p.join((await getApplicationDocumentsDirectory()).path, name);
+
   Database? _metaDb;
   final Map<String, Future<Database>> _wordDatabases = {};
 
@@ -22,8 +25,7 @@ class DatabaseService {
   }
 
   Future<Database> _initMetaDB() async {
-    Directory documentsDirectory = await getApplicationDocumentsDirectory();
-    String path = p.join(documentsDirectory.path, "meta.db");
+    final path = await _path('meta.db');
     return await openDatabase(
       path,
       version: 7,
@@ -198,12 +200,7 @@ class DatabaseService {
     if (wordDatabase != null) {
       await (await wordDatabase).close();
     }
-    Directory documentsDirectory = await getApplicationDocumentsDirectory();
-    String path = p.join(documentsDirectory.path, dbFileName);
-    final file = File(path);
-    if (await file.exists()) {
-      await file.delete();
-    }
+    await deleteDatabase(await _path(dbFileName));
   }
 
   Future<void> addIncorrectWords(String wordbookName, List<Word> words) async {
@@ -377,8 +374,7 @@ class DatabaseService {
   }
 
   Future<Database> _createWordDatabase(String dbFileName) async {
-    final documentsDirectory = await getApplicationDocumentsDirectory();
-    final path = p.join(documentsDirectory.path, dbFileName);
+    final path = await _path(dbFileName);
     return openDatabase(
       path,
       version: 10,
@@ -506,9 +502,7 @@ class DatabaseService {
   }
 
   Future<bool> _wordFileExists(String dbFileName) async =>
-      File(
-        p.join((await getApplicationDocumentsDirectory()).path, dbFileName),
-      ).exists();
+      databaseExists(await _path(dbFileName));
 
   Future<Map<String, int>> photoImportReceipts(PhotoImportJob job) async {
     if (!await _wordFileExists(job.dbFileName)) return {};
@@ -605,7 +599,7 @@ class DatabaseService {
     _wordDatabases.remove(job.dbFileName);
     await db.close();
     await deleteDatabase(
-      p.join((await getApplicationDocumentsDirectory()).path, job.dbFileName),
+      await _path(job.dbFileName),
     );
   }
 

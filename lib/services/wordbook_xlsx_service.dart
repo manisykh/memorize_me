@@ -1,4 +1,6 @@
 import 'dart:io';
+import 'platform_files.dart';
+import 'package:flutter/foundation.dart' show kIsWeb, Uint8List;
 
 import 'package:excel/excel.dart';
 import 'package:path/path.dart' as path;
@@ -84,6 +86,7 @@ class WordbookXlsxService {
       RegExp(r'[\\/:*?"<>|\x00-\x1F]'),
       '_',
     ).trim();
+    if (kIsWeb) {download('$safeName.xlsx', Uint8List.fromList(bytes)); return;}
     final directory = await getTemporaryDirectory();
     final temporary = await directory.createTemp('wordbook_share_');
     final file = File(path.join(

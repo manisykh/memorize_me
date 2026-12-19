@@ -1,3 +1,4 @@
+import '../config/app_config.dart';
 import 'dart:async';
 
 import 'package:firebase_auth/firebase_auth.dart' as firebase_auth;
@@ -11,7 +12,7 @@ class AuthProvider extends ChangeNotifier {
   static const _driveFileScope = 'https://www.googleapis.com/auth/drive.file';
   static const _appleProviderId = 'apple.com';
 
-  final firebase_auth.FirebaseAuth _firebaseAuth = firebase_auth.FirebaseAuth.instance;
+  firebase_auth.FirebaseAuth get _firebaseAuth => firebase_auth.FirebaseAuth.instance;
   final GoogleSignIn _googleSignIn = GoogleSignIn(
     scopes: [_driveFileScope],
   );
@@ -24,14 +25,15 @@ class AuthProvider extends ChangeNotifier {
   GoogleSignInAccount? get currentUser => _currentUser;
   bool get isGoogleDriveConnected => _currentUser != null;
   bool get hasGoogleCloudIdentity {
+    if (!AppConfig.personal) return false;
     final user = _firebaseAuth.currentUser;
     if (user == null || user.isAnonymous) return false;
     return user.providerData.any(
       (provider) => provider.providerId == firebase_auth.GoogleAuthProvider.PROVIDER_ID,
     );
   }
-  String? get cloudIdentityEmail => _firebaseAuth.currentUser?.email;
-  bool get hasAppleCloudIdentity =>
+  String? get cloudIdentityEmail => AppConfig.personal ? _firebaseAuth.currentUser?.email : null;
+  bool get hasAppleCloudIdentity => !AppConfig.personal ? false :
       _firebaseAuth.currentUser?.providerData.any(
         (provider) => provider.providerId == _appleProviderId,
       ) ?? false;
@@ -69,6 +71,7 @@ class AuthProvider extends ChangeNotifier {
   bool get isLoading => _isLoading;
 
   AuthProvider() {
+    if (!AppConfig.enableGoogleOAuth) return;
     _googleSignIn.onCurrentUserChanged.listen((account) {
       if (_currentUser?.id != account?.id) {
         _pickerAccessToken = null;
@@ -85,6 +88,7 @@ class AuthProvider extends ChangeNotifier {
   }
 
   Future<void> signIn() async {
+    if (!AppConfig.enableGoogleOAuth) return;
     _setLoading(true);
     try {
       final account = await _googleSignIn.signIn();
@@ -204,6 +208,7 @@ class AuthProvider extends ChangeNotifier {
   }
 
   Future<void> _syncFirebaseIdentity(GoogleSignInAccount account) async {
+    if (!AppConfig.personal) return;
     try {
       // Apple로 연결한 혜택 계정은 Sheets용 Google 연결로 전환하지 않습니다.
       if (hasAppleCloudIdentity) return;

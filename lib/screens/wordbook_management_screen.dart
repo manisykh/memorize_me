@@ -1,3 +1,4 @@
+import '../config/app_config.dart';
 import 'dart:async';
 
 import 'package:flutter/cupertino.dart';
@@ -273,6 +274,24 @@ class _WordbookManagementScreenState extends State<WordbookManagementScreen> {
   }
 
   Future<void> _openGoogleSheetImport() async {
+    String url = '';
+    final choice = await showDialog<String>(context: context, builder: (dialog) => AlertDialog(
+      title: const Text('Google 시트 가져오기'),
+      content: Column(mainAxisSize: MainAxisSize.min, children: [
+        const Text('단어 자료만 공개하세요. 학생 정보가 포함된 시트는 공개하지 마세요.'),
+        TextField(onChanged: (s) => url = s.trim(), decoration: const InputDecoration(labelText: '공개 링크 또는 웹 게시 URL')),
+      ]),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(dialog), child: const Text('취소')),
+        if (AppConfig.enableGoogleOAuth) TextButton(onPressed: () => Navigator.pop(dialog,'private'), child: const Text('Google 로그인')),
+        FilledButton(onPressed: () => Navigator.pop(dialog,'public'), child: const Text('링크 가져오기')),
+      ],
+    ));
+    if (!mounted || choice == null) return;
+    if (choice == 'public') {
+      await context.read<WordbookManager>().createNewWordbookFromCsv(context, publicUrl: url);
+      return;
+    }
     final result = await Navigator.of(context).push<String>(
       MaterialPageRoute(builder: (_) => const SelectSpreadsheetScreen()),
     );

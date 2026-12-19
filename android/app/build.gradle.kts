@@ -1,3 +1,4 @@
+import java.util.Base64
 import java.io.FileInputStream
 import java.util.Properties
 import org.gradle.api.GradleException
@@ -7,8 +8,21 @@ plugins {
     id("kotlin-android")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
-    id("com.google.gms.google-services")
-    id("com.google.firebase.crashlytics")
+    id("com.google.gms.google-services") apply false
+    id("com.google.firebase.crashlytics") apply false
+}
+
+// Dart와 같은 빌드 인자를 사용해 납품판에서 Firebase 자동 시작을 차단한다.
+val appDefines = providers.gradleProperty("dart-defines").orNull.orEmpty()
+    .split(",").filter { it.isNotEmpty() }.associate {
+        val value = String(Base64.getDecoder().decode(it), Charsets.UTF_8)
+        value.substringBefore("=") to value.substringAfter("=")
+    }
+val appProfile = appDefines["APP_PROFILE"] ?: "personal"
+val personalBuild = appProfile == "personal"
+if (personalBuild) {
+    apply(plugin = "com.google.gms.google-services")
+    apply(plugin = "com.google.firebase.crashlytics")
 }
 
 val keystoreProperties = Properties()
@@ -46,7 +60,10 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.memorize.me"
+        applicationId = if (personalBuild) "com.memorize.me" else
+            appDefines["ANDROID_APP_ID"] ?: "com.memorize.me.$appProfile"
+        manifestPlaceholders["firebaseEnabled"] = personalBuild.toString()
+        manifestPlaceholders["brandLabel"] = appDefines["APP_NAME"] ?: "Memorize Me"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion

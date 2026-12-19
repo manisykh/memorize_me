@@ -1,11 +1,15 @@
 // lib/main.dart (수정된 전체 코드)
 
+import 'config/app_config.dart';
+import 'services/platform_files.dart';
+import 'lms/repositories/lms_repository.dart';
 import 'dart:async';
 import 'dart:ui';
 
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
@@ -46,18 +50,21 @@ Future<void> main() async {
   await SystemChrome.setPreferredOrientations(const [
     DeviceOrientation.portraitUp,
   ]);
-  await Firebase.initializeApp();
+  AppConfig.validate();
+  configureDatabase();
+  if (AppConfig.personal) {
+    await Firebase.initializeApp();
 
-  FlutterError.onError = (details) {
-    FlutterError.presentError(details);
-    FirebaseCrashlytics.instance.recordFlutterFatalError(details);
-  };
+    FlutterError.onError = (details) {
+      FlutterError.presentError(details);
+      FirebaseCrashlytics.instance.recordFlutterFatalError(details);
+    };
 
-  PlatformDispatcher.instance.onError = (error, stack) {
-    FirebaseCrashlytics.instance.recordError(error, stack, fatal: true);
-    return true;
-  };
-
+    PlatformDispatcher.instance.onError = (error, stack) {
+      FirebaseCrashlytics.instance.recordError(error, stack, fatal: true);
+      return true;
+    };
+  }
   runApp(
     MultiProvider(
       providers: [
@@ -67,6 +74,7 @@ Future<void> main() async {
           create: (_) => AppConfigService()..initialize(),
         ),
         Provider<DatabaseService>(create: (_) => DatabaseService()),
+        Provider<LmsRepository>(create: (context) => LocalLmsRepository(context.read<DatabaseService>())),
         Provider<TestSheetService>(create: (_) => TestSheetService()),
         ChangeNotifierProvider<AiQuizLibraryService>(
           lazy: false,
@@ -84,7 +92,7 @@ Future<void> main() async {
           create: (_) => ModeStateService(),
         ), // ▼▼▼ [추가]
         ChangeNotifierProvider<AuthProvider>(create: (_) => AuthProvider()),
-        ChangeNotifierProvider<EntitlementProvider>(
+        if (AppConfig.personal) ChangeNotifierProvider<EntitlementProvider>(
           lazy: false,
           create:
               (context) => EntitlementProvider(
@@ -107,8 +115,8 @@ Future<void> main() async {
               ),
           dispose: (_, service) => service.close(),
         ),
-        ChangeNotifierProvider<PhotoImportController>(
-          lazy: false,
+        if (AppConfig.enableAiQuiz) ChangeNotifierProvider<PhotoImportController>(
+          lazy: kIsWeb,
           create:
               (context) => PhotoImportController(
                 context.read<DatabaseService>(),
@@ -179,13 +187,17 @@ class MyApp extends StatelessWidget {
     return Selector<ThemeNotifier, AppThemeType>(
       selector: (_, themeNotifier) => themeNotifier.currentTheme,
       builder: (context, currentThemeType, child) {
-        final theme = AppTheme.appThemes[currentThemeType]!;
+        final base = AppTheme.appThemes[currentThemeType]!;
+        final theme = AppConfig.personal ? base : base.copyWith(
+          primaryColor: AppConfig.primaryColor,
+          colorScheme: base.colorScheme.copyWith(primary: AppConfig.primaryColor, secondary: AppConfig.secondaryColor),
+        );
         return MaterialApp(
-          title: 'Memorize Me',
+          title: AppConfig.appName,
           restorationScopeId: 'memorize_me',
           theme: theme,
           debugShowCheckedModeBanner: false,
-          navigatorObservers: [context.read<AnalyticsService>().observer],
+          navigatorObservers: [if (AppConfig.personal) context.read<AnalyticsService>().observer],
           builder: (context, child) {
             final content = child ?? const SizedBox.shrink();
             return Selector<ThemeNotifier, int>(
@@ -305,7 +317,7 @@ class _AppInitializerState extends State<AppInitializer> {
 
   void _startInitialization() {
     unawaited(context.read<AppConfigService>().initialize());
-    unawaited(context.read<EntitlementProvider>().initialize());
+    if (AppConfig.personal) unawaited(context.read<EntitlementProvider>().initialize());
     _onboardingDecisionFuture = Future.wait<bool>([
       _onboardingState.shouldShow(),
       Future<bool>.delayed(_minimumBrandStartupDuration, () => false),
@@ -325,11 +337,13 @@ class _AppInitializerState extends State<AppInitializer> {
     try {
       await context.read<WordbookManager>().loadInitialMetadata();
     } catch (error, stackTrace) {
-      await FirebaseCrashlytics.instance.recordError(
+      if (AppConfig.personal) {
+        await FirebaseCrashlytics.instance.recordError(
         error,
         stackTrace,
         reason: 'Wordbook metadata initialization failed',
       );
+      }
       rethrow;
     }
   }
@@ -348,11 +362,13 @@ class _AppInitializerState extends State<AppInitializer> {
           Object error,
           StackTrace stackTrace,
         ) async {
-          await FirebaseCrashlytics.instance.recordError(
+          if (AppConfig.personal) {
+            await FirebaseCrashlytics.instance.recordError(
             error,
             stackTrace,
             reason: 'Active wordbook loading failed',
           );
+          }
         }),
       );
     });
@@ -466,7 +482,7 @@ class _BrandStartupScreen extends StatefulWidget {
 class _BrandStartupScreenState extends State<_BrandStartupScreen>
     with SingleTickerProviderStateMixin {
   static const AssetImage _startupIcon = AssetImage(
-    'assets/icons/startup_icon.png',
+    AppConfig.logoAssetPath,
   );
 
   late final AnimationController _controller = AnimationController(
@@ -537,7 +553,7 @@ class _BrandStartupScreenState extends State<_BrandStartupScreen>
       body: SafeArea(
         child: Center(
           child: Semantics(
-            label: 'Memorize Me 시작 중',
+            label: '${AppConfig.appName} 시작 중',
             child: AnimatedBuilder(
               animation: _controller,
               builder: (context, child) {
@@ -570,7 +586,7 @@ class _BrandStartupScreenState extends State<_BrandStartupScreen>
                     Transform.translate(
                       offset: const Offset(0, 108),
                       child: ExcludeSemantics(
-                        child: Row(
+                        child: !AppConfig.personal ? Text(AppConfig.appName, style: wordmarkStyle.copyWith(color: AppConfig.primaryColor)) : Row(
                           mainAxisSize: MainAxisSize.min,
                           crossAxisAlignment: CrossAxisAlignment.baseline,
                           textBaseline: TextBaseline.alphabetic,
