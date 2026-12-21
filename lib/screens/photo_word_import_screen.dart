@@ -1,3 +1,4 @@
+import '../widgets/separated_choice_buttons.dart';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -234,7 +235,7 @@ class _PhotoWordImportScreenState extends State<PhotoWordImportScreen>
       const SizedBox(height: 8),
       const Text('사진 속 단어·뜻·예문을 골라 저장하세요.'),
       const SizedBox(height: 20),
-      SegmentedButton<bool>(
+      SeparatedChoiceButtons<bool>(
         showSelectedIcon: false,
         segments: const [
           ButtonSegment(
@@ -281,7 +282,7 @@ class _PhotoWordImportScreenState extends State<PhotoWordImportScreen>
           onChanged: (v) => setState(() => _targetFile = v),
         ),
       const SizedBox(height: 16),
-      SegmentedButton<bool>(
+      SeparatedChoiceButtons<bool>(
         showSelectedIcon: false,
         segments: const [
           ButtonSegment(value: false, label: Text('한 장씩 추출')),

@@ -15,6 +15,7 @@ class AppSettings {
   final TestQuestionFormat questionFormat;
   final ExportOption exportOption;
   final double fontSize;
+  final bool twoColumnPdf;
   final bool includeTranslation; // ▼▼▼ [추가] 해석 포함 여부 설정
   final bool includeSpellingHint;
   final bool repeatSharedSentences;
@@ -25,6 +26,7 @@ class AppSettings {
     this.questionFormat = TestQuestionFormat.shortAnswer,
     this.exportOption = ExportOption.both,
     this.fontSize = 12.0,
+    this.twoColumnPdf = false,
     this.includeTranslation = true, // ▼▼▼ [추가] 기본값은 true (보이게)
     this.includeSpellingHint = false,
     this.repeatSharedSentences = true,
@@ -36,6 +38,7 @@ class AppSettings {
     TestQuestionFormat? questionFormat,
     ExportOption? exportOption,
     double? fontSize,
+    bool? twoColumnPdf,
     bool? includeTranslation, // ▼▼▼ [추가]
     bool? includeSpellingHint,
     bool? repeatSharedSentences,
@@ -45,6 +48,7 @@ class AppSettings {
     questionFormat: questionFormat ?? this.questionFormat,
     exportOption: exportOption ?? this.exportOption,
     fontSize: fontSize ?? this.fontSize,
+    twoColumnPdf: twoColumnPdf ?? this.twoColumnPdf,
     includeTranslation: includeTranslation ?? this.includeTranslation, // ▼▼▼ [추가]
     includeSpellingHint: includeSpellingHint ?? this.includeSpellingHint,
     repeatSharedSentences: repeatSharedSentences ?? this.repeatSharedSentences,
@@ -80,6 +84,11 @@ class SettingsNotifier extends ChangeNotifier {
 
   void setExportOption(ExportOption option) {
     _settings = _settings.copyWith(exportOption: option);
+    notifyListeners();
+  }
+
+  void setTwoColumnPdf(bool value) {
+    _settings = _settings.copyWith(twoColumnPdf: value);
     notifyListeners();
   }
 

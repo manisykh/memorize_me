@@ -1,3 +1,4 @@
+import '../widgets/separated_choice_buttons.dart';
 // lib/screens/ai_quiz_setup_screen.dart
 
 import 'package:flutter/cupertino.dart';
@@ -1231,7 +1232,7 @@ class _AiQuizSetupScreenState extends State<AiQuizSetupScreen> {
           ),
         ),
         const SizedBox(height: 10),
-        SegmentedButton<_AiEnrichmentScope>(
+        SeparatedChoiceButtons<_AiEnrichmentScope>(
           expandedInsets: EdgeInsets.zero,
           segments:
               labels.entries
@@ -1997,22 +1998,14 @@ class _AiQuizSetupScreenState extends State<AiQuizSetupScreen> {
         const SizedBox(height: 10),
         SizedBox(
           width: double.infinity,
-          child: CupertinoSlidingSegmentedControl<String>(
-            groupValue: _questionLanguage,
-            children: const {
-              'English': Padding(
-                padding: EdgeInsets.symmetric(vertical: 8),
-                child: Text('영어'),
-              ),
-              'Korean': Padding(
-                padding: EdgeInsets.symmetric(vertical: 8),
-                child: Text('한국어'),
-              ),
-            },
-            onValueChanged: (value) {
-              if (value != null) {
-                setState(() => _questionLanguage = value);
-              }
+          child: SeparatedChoiceButtons<String>(
+            segments: const [
+              ButtonSegment(value: 'English', label: Text('영어')),
+              ButtonSegment(value: 'Korean', label: Text('한국어')),
+            ],
+            selected: {_questionLanguage},
+            onSelectionChanged: (selection) {
+              setState(() => _questionLanguage = selection.first);
             },
           ),
         ),

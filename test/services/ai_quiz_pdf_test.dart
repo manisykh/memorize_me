@@ -101,6 +101,7 @@ void main() {
     final files = await generateAiQuizPdfPart(
       AiQuizPdfRequest(
         title: '병합한 AI 독해 퀴즈',
+        twoColumnPdf: true,
         part: splitAiQuizPdfParts([reading(30, passage: passage)]).single,
         regularFont: regular,
         boldFont: bold,
@@ -121,6 +122,7 @@ void main() {
     final files = await generateAiQuizPdfPart(
       AiQuizPdfRequest(
         title: '긴 문항',
+        twoColumnPdf: true,
         part: AiQuizPdfPart([
           AiQuestion(
             type: 'grammar',

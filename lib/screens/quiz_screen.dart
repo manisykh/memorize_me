@@ -1,3 +1,4 @@
+import '../widgets/separated_choice_buttons.dart';
 import 'dart:async';
 
 import 'package:file_picker/file_picker.dart';
@@ -873,7 +874,7 @@ class _QuizScreenState extends State<QuizScreen> {
                 theme: theme,
                 identity: identity,
                 title: '객관식 퀴즈',
-                description: '뜻을 빠르게 구분하며 이해도를 확인합니다.',
+                description: '알맞은 뜻을 고르세요.',
                 countText: canStartMcq ? '${_words.length}개' : '4개 이상 필요',
                 icon: CupertinoIcons.list_bullet,
                 accentColor: identity.primaryAction,
@@ -1390,7 +1391,7 @@ class _QuizScreenState extends State<QuizScreen> {
               const SizedBox(height: 9),
               SizedBox(
                 width: double.infinity,
-                child: SegmentedButton<String>(
+                child: SeparatedChoiceButtons<String>(
                   showSelectedIcon: false,
                   segments: const [
                     ButtonSegment(value: 'pdf', label: Text('PDF')),
@@ -1404,11 +1405,18 @@ class _QuizScreenState extends State<QuizScreen> {
                 ),
               ),
               const SizedBox(height: 24),
+              _buildExportSectionLabel(theme, identity, 'PDF 레이아웃'),
+              _buildPdfLayoutSwitch(
+                settings,
+                settingsNotifier,
+                enabled: _selectedExportType == 'pdf',
+              ),
+              const SizedBox(height: 12),
               _buildExportSectionLabel(theme, identity, '문제 형식'),
               const SizedBox(height: 9),
               SizedBox(
                 width: double.infinity,
-                child: SegmentedButton<TestQuestionFormat>(
+                child: SeparatedChoiceButtons<TestQuestionFormat>(
                   showSelectedIcon: false,
                   segments: const [
                     ButtonSegment(
@@ -1429,91 +1437,12 @@ class _QuizScreenState extends State<QuizScreen> {
               const SizedBox(height: 24),
               _buildExportSectionLabel(theme, identity, '출제 유형'),
               const SizedBox(height: 9),
-              ...testTypeMap.entries.map((entry) {
-                final selected = settings.testTypes.contains(entry.key);
-                final enabled =
-                    entry.key != SelfTestType.sentenceCompletion ||
-                    canUseSentence;
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: 9),
-                  child: Material(
-                    color: selected ? identity.softInfo : identity.surface,
-                    borderRadius: BorderRadius.circular(
-                      MemorizeIdentity.contextRadius,
-                    ),
-                    child: InkWell(
-                      onTap:
-                          !enabled
-                              ? null
-                              : () {
-                                final next = Set<SelfTestType>.from(
-                                  settings.testTypes,
-                                );
-                                if (selected) {
-                                  if (next.length == 1) return;
-                                  next.remove(entry.key);
-                                } else {
-                                  next.add(entry.key);
-                                }
-                                settingsNotifier.updateTestTypes(next);
-                              },
-                      borderRadius: BorderRadius.circular(
-                        MemorizeIdentity.contextRadius,
-                      ),
-                      child: Container(
-                        constraints: const BoxConstraints(minHeight: 54),
-                        padding: const EdgeInsets.symmetric(horizontal: 14),
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(
-                            MemorizeIdentity.contextRadius,
-                          ),
-                          border: Border.all(
-                            color:
-                                selected
-                                    ? identity.primaryAction
-                                    : identity.border,
-                          ),
-                        ),
-                        child: Row(
-                          children: [
-                            Icon(
-                              selected
-                                  ? CupertinoIcons.check_mark_circled_solid
-                                  : CupertinoIcons.circle,
-                              color:
-                                  !enabled
-                                      ? identity.border
-                                      : selected
-                                      ? identity.primaryAction
-                                      : identity.mutedInk,
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Text(
-                                entry.value,
-                                style: theme.textTheme.bodyLarge?.copyWith(
-                                  color:
-                                      enabled
-                                          ? identity.ink
-                                          : identity.mutedInk,
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                            ),
-                            if (!enabled)
-                              Text(
-                                '예문 필요',
-                                style: theme.textTheme.labelSmall?.copyWith(
-                                  color: identity.mutedInk,
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                );
-              }),
+              _buildExamTypeChoices(
+                testTypeMap,
+                settings,
+                settingsNotifier,
+                canUseSentence,
+              ),
               const SizedBox(height: 15),
               _buildExportSectionLabel(theme, identity, '문항 수'),
               const SizedBox(height: 9),
@@ -2106,6 +2035,66 @@ class _QuizScreenState extends State<QuizScreen> {
     );
   }
 
+  Widget _buildExamTypeChoices(
+    Map<SelfTestType, String> labels,
+    AppSettings settings,
+    SettingsNotifier notifier,
+    bool canUseSentence,
+  ) {
+    return Row(
+      children: [
+        for (final entry in labels.entries)
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 3),
+              child: OutlinedButton(
+                onPressed:
+                    entry.key == SelfTestType.sentenceCompletion &&
+                            !canUseSentence
+                        ? null
+                        : () {
+                          final next = Set<SelfTestType>.from(
+                            settings.testTypes,
+                          );
+                          if (next.contains(entry.key)) {
+                            if (next.length == 1) return;
+                            next.remove(entry.key);
+                          } else {
+                            next.add(entry.key);
+                          }
+                          notifier.updateTestTypes(next);
+                        },
+                style: OutlinedButton.styleFrom(
+                  shape: const StadiumBorder(),
+                  backgroundColor:
+                      settings.testTypes.contains(entry.key)
+                          ? MemorizeIdentity.of(Theme.of(context)).softInfo
+                          : MemorizeIdentity.of(Theme.of(context)).surface,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 4,
+                    vertical: 12,
+                  ),
+                ),
+                child: Text(entry.value, textAlign: TextAlign.center),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildPdfLayoutSwitch(
+    AppSettings settings,
+    SettingsNotifier settingsNotifier, {
+    bool enabled = true,
+  }) => SwitchListTile(
+    contentPadding: EdgeInsets.zero,
+    title: const Text('2단 · 가운데 구분선'),
+    subtitle: const Text('끄면 1단으로 출력합니다.'),
+    value: settings.twoColumnPdf,
+    onChanged: enabled ? settingsNotifier.setTwoColumnPdf : null,
+  );
+
   Widget _buildExportActionButton({
     required ThemeData theme,
     required String title,
@@ -2476,7 +2465,7 @@ class _QuizScreenState extends State<QuizScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: SizedBox(
             width: double.infinity,
-            child: SegmentedButton<String>(
+            child: SeparatedChoiceButtons<String>(
               showSelectedIcon: false,
               segments: const [
                 ButtonSegment<String>(
@@ -2502,6 +2491,14 @@ class _QuizScreenState extends State<QuizScreen> {
             ),
           ),
         ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: _buildPdfLayoutSwitch(
+            settings,
+            context.read<SettingsNotifier>(),
+            enabled: _selectedExportType == 'pdf',
+          ),
+        ),
         const SizedBox(height: 8),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
@@ -2516,7 +2513,7 @@ class _QuizScreenState extends State<QuizScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: SizedBox(
             width: double.infinity,
-            child: SegmentedButton<TestQuestionFormat>(
+            child: SeparatedChoiceButtons<TestQuestionFormat>(
               showSelectedIcon: false,
               segments: const [
                 ButtonSegment<TestQuestionFormat>(
@@ -2710,60 +2707,62 @@ class _QuizScreenState extends State<QuizScreen> {
                         style: Theme.of(ctx).textTheme.titleLarge,
                       ),
                     ),
-                    ...testTypeMap.entries.map((entry) {
-                      if (entry.key == SelfTestType.sentenceCompletion) {
-                        return CheckboxListTile(
-                          title: Text(
-                            entry.value,
-                            style: Theme.of(ctx).textTheme.bodyLarge,
-                          ),
-                          subtitle:
-                              !canDoSentenceCompletion
-                                  ? Text(
-                                    '출제 가능한 예문이 없습니다. 예문에 단어의 원형이나 활용형이 있어야 합니다.',
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      color: Theme.of(ctx).disabledColor,
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: Row(
+                        children: [
+                          for (final entry in testTypeMap.entries)
+                            Expanded(
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 3,
+                                ),
+                                child: OutlinedButton(
+                                  onPressed:
+                                      entry.key ==
+                                                  SelfTestType
+                                                      .sentenceCompletion &&
+                                              !canDoSentenceCompletion
+                                          ? null
+                                          : () => setModalState(() {
+                                            if (tempSelectedTypes.contains(
+                                              entry.key,
+                                            )) {
+                                              if (tempSelectedTypes.length >
+                                                  1) {
+                                                tempSelectedTypes.remove(
+                                                  entry.key,
+                                                );
+                                              }
+                                            } else {
+                                              tempSelectedTypes.add(entry.key);
+                                            }
+                                          }),
+                                  style: OutlinedButton.styleFrom(
+                                    shape: const StadiumBorder(),
+                                    backgroundColor:
+                                        tempSelectedTypes.contains(entry.key)
+                                            ? MemorizeIdentity.of(
+                                              Theme.of(context),
+                                            ).softInfo
+                                            : MemorizeIdentity.of(
+                                              Theme.of(context),
+                                            ).surface,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 4,
+                                      vertical: 12,
                                     ),
-                                  )
-                                  : null,
-                          value: tempSelectedTypes.contains(entry.key),
-                          onChanged:
-                              !canDoSentenceCompletion &&
-                                      !tempSelectedTypes.contains(entry.key)
-                                  ? null
-                                  : (bool? isSelected) {
-                                    setModalState(() {
-                                      if (isSelected == true) {
-                                        tempSelectedTypes.add(entry.key);
-                                      } else {
-                                        if (tempSelectedTypes.length > 1) {
-                                          tempSelectedTypes.remove(entry.key);
-                                        }
-                                      }
-                                    });
-                                  },
-                        );
-                      }
-                      return CheckboxListTile(
-                        title: Text(
-                          entry.value,
-                          style: Theme.of(ctx).textTheme.bodyLarge,
-                        ),
-                        value: tempSelectedTypes.contains(entry.key),
-                        onChanged: (bool? isSelected) {
-                          setModalState(() {
-                            if (isSelected == true) {
-                              tempSelectedTypes.add(entry.key);
-                            } else {
-                              if (tempSelectedTypes.length > 1) {
-                                tempSelectedTypes.remove(entry.key);
-                              }
-                            }
-                          });
-                        },
-                      );
-                    }),
+                                  ),
+                                  child: Text(
+                                    entry.value,
+                                    textAlign: TextAlign.center,
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
                     Padding(
                       padding: const EdgeInsets.all(16.0),
                       child: SizedBox(

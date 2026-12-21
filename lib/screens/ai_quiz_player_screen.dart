@@ -1,7 +1,9 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:printing/printing.dart';
 import 'package:provider/provider.dart';
+import 'package:share_plus/share_plus.dart' show XFile;
 
 import '../models/ai_quiz_model.dart';
 import '../models/saved_ai_quiz.dart';
@@ -104,9 +106,23 @@ class _AiQuizPlayerScreenState extends State<AiQuizPlayerScreen> {
     );
   }
 
+  bool _twoColumnPdf = false;
+
   Future<void> _showPdfExportDialog() async {
     PdfExportType tempSelectedType = _selectedPdfType;
+    var twoColumnPdf = _twoColumnPdf;
     final testSheetService = context.read<TestSheetService>();
+    void submit(BuildContext dialogContext, {required bool preview}) {
+      setState(() {
+        _selectedPdfType = tempSelectedType;
+        _twoColumnPdf = twoColumnPdf;
+      });
+      Navigator.pop(dialogContext);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _handlePdfExport(testSheetService, preview: preview);
+      });
+    }
+
     await showDialog(
       context: context,
       builder: (context) {
@@ -114,6 +130,7 @@ class _AiQuizPlayerScreenState extends State<AiQuizPlayerScreen> {
           builder: (context, setDialogState) {
             return AlertDialog(
               title: const Text('PDF로 내보내기'),
+              scrollable: true,
               content: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -144,6 +161,14 @@ class _AiQuizPlayerScreenState extends State<AiQuizPlayerScreen> {
                       ],
                     ),
                   ),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('2단 · 가운데 구분선'),
+                    subtitle: const Text('끄면 1단으로 출력합니다.'),
+                    value: twoColumnPdf,
+                    onChanged:
+                        (value) => setDialogState(() => twoColumnPdf = value),
+                  ),
                 ],
               ),
               actions: [
@@ -151,14 +176,12 @@ class _AiQuizPlayerScreenState extends State<AiQuizPlayerScreen> {
                   onPressed: () => Navigator.pop(context),
                   child: const Text('취소'),
                 ),
+                OutlinedButton(
+                  onPressed: () => submit(context, preview: true),
+                  child: const Text('바로 보기'),
+                ),
                 FilledButton(
-                  onPressed: () {
-                    setState(() => _selectedPdfType = tempSelectedType);
-                    Navigator.pop(context);
-                    WidgetsBinding.instance.addPostFrameCallback((_) {
-                      if (mounted) _handlePdfExport(testSheetService);
-                    });
-                  },
+                  onPressed: () => submit(context, preview: false),
                   child: const Text('내보내기'),
                 ),
               ],
@@ -169,14 +192,34 @@ class _AiQuizPlayerScreenState extends State<AiQuizPlayerScreen> {
     );
   }
 
-  Future<void> _handlePdfExport(TestSheetService service) async {
+  Future<void> _handlePdfExport(
+    TestSheetService service, {
+    required bool preview,
+  }) async {
     if (_isExporting || !mounted) return;
     setState(() => _isExporting = true);
     try {
+      if (preview) {
+        final files =
+            await service
+                .generateAiQuizPdfFiles(
+                  questions: widget.quizResponse.questions,
+                  title: _exportTitleController.text,
+                  exportType: _selectedPdfType,
+                  twoColumnPdf: _twoColumnPdf,
+                )
+                .toList();
+        if (!mounted) return;
+        await Navigator.of(context).push<void>(
+          MaterialPageRoute(builder: (_) => _AiQuizPdfPreview(files: files)),
+        );
+        return;
+      }
       await service.exportAiQuizAsPdf(
         questions: widget.quizResponse.questions,
         title: _exportTitleController.text,
         exportType: _selectedPdfType,
+        twoColumnPdf: _twoColumnPdf,
         share: true,
       );
       if (mounted) {
@@ -1216,5 +1259,60 @@ class _AiQuizPlayerScreenState extends State<AiQuizPlayerScreen> {
     if (ratio >= 0.7) return '좋습니다. 틀린 선택지의 이유를 확인하면 기억이 더 단단해집니다.';
     if (ratio >= 0.45) return '아직 익숙해지는 중입니다. 해설을 읽고 플래시카드로 다시 점검해보세요.';
     return '괜찮습니다. 이번 퀴즈는 약한 부분을 찾는 용도입니다.';
+  }
+}
+
+class _AiQuizPdfPreview extends StatefulWidget {
+  const _AiQuizPdfPreview({required this.files});
+
+  final List<XFile> files;
+
+  @override
+  State<_AiQuizPdfPreview> createState() => _AiQuizPdfPreviewState();
+}
+
+class _AiQuizPdfPreviewState extends State<_AiQuizPdfPreview> {
+  int _selectedIndex = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    final file = widget.files[_selectedIndex];
+    return Scaffold(
+      appBar: AppBar(title: const Text('PDF 바로 보기')),
+      body: Column(
+        children: [
+          if (widget.files.length > 1)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: DropdownButton<int>(
+                isExpanded: true,
+                value: _selectedIndex,
+                items: [
+                  for (final (index, pdf) in widget.files.indexed)
+                    DropdownMenuItem(
+                      value: index,
+                      child: Text(pdf.name, overflow: TextOverflow.ellipsis),
+                    ),
+                ],
+                onChanged: (index) {
+                  if (index != null) setState(() => _selectedIndex = index);
+                },
+              ),
+            ),
+          Expanded(
+            child: PdfPreview(
+              key: ValueKey(_selectedIndex),
+              build: (_) => file.readAsBytes(),
+              useActions: false,
+              dynamicLayout: false,
+              onError:
+                  (_, _) => const Center(
+                    child: Text('PDF를 표시하지 못했습니다. 내보내기로 파일을 열어 주세요.'),
+                  ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }

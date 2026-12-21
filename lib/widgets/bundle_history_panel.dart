@@ -1,3 +1,4 @@
+import 'separated_choice_buttons.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
@@ -61,7 +62,7 @@ class _BundleHistoryPanelState extends State<BundleHistoryPanel> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (bundlePlan != null) ...[
-          SegmentedButton<bool>(
+          SeparatedChoiceButtons<bool>(
             segments: const [
               ButtonSegment(
                 value: false,
