@@ -16,11 +16,7 @@ abstract final class AppConfig {
   static const cloud = profile == 'lms' || profile == 'teacher';
   static const mode = cloud ? AppMode.lms : AppMode.standalone;
   static const role =
-      profile == 'teacher'
-          ? AppRole.teacherOnly
-          : cloud
-          ? AppRole.pinProtected
-          : AppRole.studentOnly;
+      profile == 'teacher' ? AppRole.teacherOnly : AppRole.studentOnly;
   static const appName = String.fromEnvironment(
     'APP_NAME',
     defaultValue: 'Memorize Me',
@@ -66,6 +62,5 @@ abstract final class AppConfig {
       cloud && bool.fromEnvironment('PILOT', defaultValue: true);
   static void validate() {
     BuildProfile.values.byName(profile);
-    if (cloud) throw UnsupportedError('LMS requires Phase 2 authentication');
   }
 }

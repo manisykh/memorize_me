@@ -3,6 +3,7 @@
 import 'config/app_config.dart';
 import 'services/platform_files.dart';
 import 'lms/repositories/lms_repository.dart';
+import 'lms/lms_app.dart';
 import 'dart:async';
 import 'dart:ui';
 
@@ -51,6 +52,10 @@ Future<void> main() async {
     DeviceOrientation.portraitUp,
   ]);
   AppConfig.validate();
+  if (AppConfig.cloud) {
+    await startLmsApp();
+    return;
+  }
   configureDatabase();
   if (AppConfig.personal) {
     await Firebase.initializeApp();
