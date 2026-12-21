@@ -101,6 +101,7 @@ void main() {
     final files = await generateAiQuizPdfPart(
       AiQuizPdfRequest(
         title: '병합한 AI 독해 퀴즈',
+        twoColumnPdf: true,
         part: splitAiQuizPdfParts([reading(30, passage: passage)]).single,
         regularFont: regular,
         boldFont: bold,
@@ -121,6 +122,7 @@ void main() {
     final files = await generateAiQuizPdfPart(
       AiQuizPdfRequest(
         title: '긴 문항',
+        twoColumnPdf: true,
         part: AiQuizPdfPart([
           AiQuestion(
             type: 'grammar',
@@ -178,6 +180,35 @@ void main() {
     for (final file in files) {
       final raw = latin1.decode(file.bytes);
       expect(RegExp(r'/Type\s*/Page\b').allMatches(raw).length, greaterThan(1));
+    }
+  });
+
+  test('미리 보기에서 분할 문제지와 정답지를 공유 없이 읽을 수 있다', () async {
+    final directory = await Directory.systemTemp.createTemp('ai-pdf-preview-');
+    final previousPaths = PathProviderPlatform.instance;
+    PathProviderPlatform.instance = _Paths(directory.path);
+    addTearDown(() async {
+      PathProviderPlatform.instance = previousPaths;
+      await directory.delete(recursive: true);
+    });
+
+    final files = await TestSheetService()
+        .generateAiQuizPdfFiles(
+          questions: [reading(41)],
+          title: '미리 보기',
+          twoColumnPdf: true,
+          exportType: PdfExportType.withAnswers,
+        )
+        .toList();
+
+    expect(files.map((file) => file.name), [
+      '미리 보기 (1_2).pdf',
+      '미리 보기 (1_2)_answers.pdf',
+      '미리 보기 (2_2).pdf',
+      '미리 보기 (2_2)_answers.pdf',
+    ]);
+    for (final file in files) {
+      expect(String.fromCharCodes((await file.readAsBytes()).take(4)), '%PDF');
     }
   });
 

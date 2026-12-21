@@ -1,3 +1,4 @@
+import 'separated_choice_buttons.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -219,7 +220,7 @@ class _AiSettingsCardState extends State<AiSettingsCard> {
                           const SizedBox(height: 12),
                           if (freeOnly == null) ...[
                             const Text('다른 모델로 변경하기 전에 연결 비용 범위를 선택해주세요.'),
-                            SegmentedButton<bool>(
+                            SeparatedChoiceButtons<bool>(
                               expandedInsets: EdgeInsets.zero,
                               showSelectedIcon: false,
                               segments: const [

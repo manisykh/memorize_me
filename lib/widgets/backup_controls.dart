@@ -21,7 +21,15 @@ class BackupControls extends StatefulWidget {
 }
 
 class _BackupControlsState extends State<BackupControls> {
+  final _expansion = ExpansibleController();
   bool busy = false;
+
+  @override
+  void dispose() {
+    _expansion.dispose();
+    super.dispose();
+  }
+
   Future<void> run(String action) async {
     if (busy) return;
     final manager = context.read<WordbookManager>();
@@ -124,6 +132,20 @@ class _BackupControlsState extends State<BackupControls> {
     return ExpansionTile(
       // 설정 화면의 스크롤 위치와 펼침 상태가 같은 저장 키를 쓰지 않도록 한다.
       key: const PageStorageKey<String>('wordbook-backup-expansion'),
+      controller: _expansion,
+      trailing: ListenableBuilder(
+        listenable: _expansion,
+        builder: (context, child) => AnimatedRotation(
+          turns: _expansion.isExpanded ? 0.25 : 0,
+          duration: const Duration(milliseconds: 180),
+          child: child,
+        ),
+        child: Icon(
+          CupertinoIcons.chevron_right,
+          color: identity.mutedInk,
+          size: 18,
+        ),
+      ),
       tilePadding: const EdgeInsets.fromLTRB(14, 8, 12, 8),
       leading: SizedBox(
         width: 48,

@@ -1,3 +1,4 @@
+import 'separated_choice_buttons.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -117,7 +118,7 @@ class _AiModelOptionsState extends State<AiModelOptions> {
         if (open) _load();
       },
       children: [
-        SegmentedButton<bool>(
+        SeparatedChoiceButtons<bool>(
           expandedInsets: EdgeInsets.zero,
           showSelectedIcon: false,
           segments: const [

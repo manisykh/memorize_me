@@ -1195,7 +1195,7 @@ class _HomeIdentityHeader extends StatelessWidget {
         Expanded(
           child: Text(
             AppConfig.appName,
-            maxLines: 1,
+            maxLines: 2,
             overflow: TextOverflow.ellipsis,
             style: theme.textTheme.titleLarge?.copyWith(
               fontSize: 20,

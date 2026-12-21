@@ -1,3 +1,4 @@
+import '../widgets/separated_choice_buttons.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -654,7 +655,7 @@ class _AiGrammarQuizSetupScreenState extends State<AiGrammarQuizSetupScreen> {
                           ),
                         ),
                         const SizedBox(height: 8),
-                        SegmentedButton<String>(
+                        SeparatedChoiceButtons<String>(
                           segments: const [
                             ButtonSegment(value: 'English', label: Text('영어')),
                             ButtonSegment(value: 'Korean', label: Text('한국어')),

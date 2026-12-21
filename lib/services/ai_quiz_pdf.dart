@@ -4,6 +4,8 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
 import '../models/ai_quiz_model.dart';
+import 'exam_pdf_layout.dart';
+import 'package:intl/intl.dart';
 
 /// One bounded export part. Reading sections larger than the limit repeat their
 /// passage in the next part, without dropping or duplicating any questions.
@@ -74,6 +76,9 @@ class AiQuizPdfRequest {
     required this.regularFont,
     required this.boldFont,
     required this.includeAnswers,
+    this.twoColumnPdf = false,
+    this.logoBytes,
+    this.school = '',
   });
 
   final String title;
@@ -81,6 +86,9 @@ class AiQuizPdfRequest {
   final ByteData regularFont;
   final ByteData boldFont;
   final bool includeAnswers;
+  final bool twoColumnPdf;
+  final Uint8List? logoBytes;
+  final String school;
 }
 
 class AiQuizPdfFile {
@@ -117,19 +125,12 @@ Future<Uint8List> _render(
   bool answers,
 ) async {
   final pdf = pw.Document();
-  const margin = 36.0;
-  const footerHeight = 18.0;
+  const margin = examMargin;
   final contentWidth = PdfPageFormat.a4.width - margin * 2;
-
-  pw.Widget header() => pw.Padding(
-    padding: const pw.EdgeInsets.only(bottom: 12),
-    child: pw.Text(
-      title,
-      maxLines: 2,
-      overflow: pw.TextOverflow.clip,
-      style: pw.TextStyle(fontSize: 17, fontWeight: pw.FontWeight.bold),
-    ),
-  );
+  final logo =
+      request.logoBytes == null ? null : pw.MemoryImage(request.logoBytes!);
+  final date = DateFormat('yyyy년 MM월 dd일').format(DateTime.now());
+  pw.Widget header() => examHeader(title, date, answers, logo, request.school);
 
   pdf.addPage(
     pw.MultiPage(
@@ -140,20 +141,7 @@ Future<Uint8List> _render(
         bold: pw.Font.ttf(request.boldFont),
       ),
       header: (_) => header(),
-      footer:
-          (context) => pw.SizedBox(
-            height: footerHeight,
-            child: pw.Align(
-              alignment: pw.Alignment.bottomRight,
-              child: pw.Text(
-                '${context.pageNumber} / ${context.pagesCount}',
-                style: const pw.TextStyle(
-                  fontSize: 9,
-                  color: PdfColors.grey600,
-                ),
-              ),
-            ),
-          ),
+      footer: examFooter,
       build: (context) {
         final measuredHeader =
             header()
@@ -162,13 +150,14 @@ Future<Uint8List> _render(
             PdfPageFormat.a4.height -
             margin * 2 -
             measuredHeader.box!.height -
-            footerHeight;
+            examFooterHeight;
         return _content(
           request.part,
           answers,
           context,
           contentWidth,
           contentHeight,
+          request.twoColumnPdf,
         );
       },
     ),
@@ -182,6 +171,7 @@ List<pw.Widget> _content(
   pw.Context context,
   double contentWidth,
   double contentHeight,
+  bool twoColumnPdf,
 ) {
   final widgets = <pw.Widget>[];
   var number = part.questionOffset;
@@ -201,9 +191,66 @@ List<pw.Widget> _content(
     }
   }
 
+  final columnItems = <pw.Widget>[];
+  void flushColumn() {
+    if (columnItems.isEmpty) return;
+    if (widgets.isNotEmpty) widgets.add(pw.NewPage());
+    widgets.addAll(
+      examColumnPages(columnItems, context, contentWidth, contentHeight),
+    );
+    columnItems.clear();
+  }
+
+  void addQuestion({
+    required String question,
+    required List<String> options,
+    required String answer,
+    String? explanation,
+    String? script,
+    List<pw.Widget>? section,
+  }) {
+    number++;
+    void append(
+      List<pw.Widget> target,
+      void Function(List<pw.Widget>, List<pw.Widget>) keepTogether,
+    ) {
+      _appendQuestion(
+        target,
+        number: number,
+        question: question,
+        options: options,
+        answer: answer,
+        explanation: explanation,
+        answers: answers,
+        script: script,
+        keepTogether: keepTogether,
+      );
+    }
+
+    if (twoColumnPdf) {
+      final parts = <pw.Widget>[];
+      append(parts, (target, children) => target.addAll(children));
+      final column = pw.Column(
+        crossAxisAlignment: pw.CrossAxisAlignment.start,
+        children: parts,
+      )..layout(
+        context,
+        pw.BoxConstraints(maxWidth: contentWidth / 2 - examColumnPadding * 2),
+      );
+      if (column.box!.height + examColumnPadding * 2 < contentHeight - 1) {
+        columnItems.add(column);
+        return;
+      }
+      flushColumn();
+    }
+    append(section ?? widgets, addBlock);
+  }
+
   for (final question in part.questions) {
     if (question.type == 'reading_section') {
-      final section = <pw.Widget>[];
+      // 여러 문제가 공유하는 독해 지문은 한 줄 전체 너비를 사용한다.
+      flushColumn();
+      final section = twoColumnPdf ? widgets : <pw.Widget>[];
       if (question.passage?.isNotEmpty ?? false) {
         addBlock(section, [
           pw.Text(
@@ -216,34 +263,31 @@ List<pw.Widget> _content(
         ]);
       }
       for (final child in question.questions ?? <AiReadingSubQuestion>[]) {
-        _appendQuestion(
-          section,
-          number: ++number,
+        addQuestion(
           question: child.question,
           options: child.options,
           answer: child.answer,
           explanation: child.explanation,
-          answers: answers,
-          keepTogether: addBlock,
+          section: section,
         );
       }
-      // A short passage with its questions can travel together too. Long
-      // sections split between individually protected question blocks.
-      addBlock(widgets, section);
+      if (twoColumnPdf) {
+        flushColumn();
+      } else {
+        // 짧은 독해는 지문과 문제를 같은 페이지에서 볼 수 있게 한다.
+        addBlock(widgets, section);
+      }
     } else {
-      _appendQuestion(
-        widgets,
-        number: ++number,
+      addQuestion(
         question: question.question ?? '',
         options: question.options ?? const [],
         answer: question.answer ?? '',
         explanation: question.explanation,
-        answers: answers,
         script: question.script,
-        keepTogether: addBlock,
       );
     }
   }
+  flushColumn();
   return widgets;
 }
 
@@ -259,7 +303,7 @@ void _appendQuestion(
   String? script,
 }) {
   final core = <pw.Widget>[
-    _text('$number. $question', bold: true),
+    _text('${examNumber(number)}    $question', bold: true),
     pw.SizedBox(height: 6),
   ];
   for (var index = 0; index < options.length; index++) {
@@ -267,7 +311,7 @@ void _appendQuestion(
     core.add(
       _text(
         '${index + 1}) ${options[index]}${correct ? ' (정답)' : ''}',
-        color: correct ? PdfColors.red : PdfColors.black,
+        color: correct ? examAccent : PdfColors.black,
       ),
     );
     core.add(pw.SizedBox(height: 3));
@@ -276,7 +320,7 @@ void _appendQuestion(
   core.add(
     _text(
       answers ? '정답: $answer' : '정답: ________________',
-      color: answers ? PdfColors.red : PdfColors.grey700,
+      color: answers ? examAccent : PdfColors.grey700,
     ),
   );
   final block = <pw.Widget>[];

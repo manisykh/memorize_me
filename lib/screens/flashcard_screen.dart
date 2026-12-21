@@ -1000,38 +1000,37 @@ class _FlashcardScreenState extends State<FlashcardScreen> {
     required FlashcardFrontType selected,
     required ValueChanged<FlashcardFrontType> onChanged,
   }) {
-    return Container(
-      height: 52,
-      decoration: BoxDecoration(
-        color: identity.surface,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: identity.border),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Row(
-        children:
-            FlashcardFrontType.values.map((value) {
-              final isSelected = selected == value;
-              return Expanded(
-                child: Material(
-                  color:
-                      isSelected ? identity.primaryAction : Colors.transparent,
-                  child: InkWell(
-                    onTap: () => onChanged(value),
-                    child: Center(
-                      child: Text(
-                        value == FlashcardFrontType.word ? '단어 먼저' : '뜻 먼저',
-                        style: theme.textTheme.titleSmall?.copyWith(
-                          color: isSelected ? Colors.white : identity.ink,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ),
+    return Row(
+      children: [
+        for (final value in FlashcardFrontType.values)
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: OutlinedButton(
+                onPressed: () => onChanged(value),
+                style: OutlinedButton.styleFrom(
+                  backgroundColor:
+                      selected == value
+                          ? identity.primaryAction
+                          : identity.surface,
+                  foregroundColor:
+                      selected == value ? Colors.white : identity.ink,
+                  side: BorderSide(
+                    color:
+                        selected == value
+                            ? identity.primaryAction
+                            : identity.border,
                   ),
+                  shape: const StadiumBorder(),
+                  minimumSize: const Size(0, 48),
                 ),
-              );
-            }).toList(),
-      ),
+                child: Text(
+                  value == FlashcardFrontType.word ? '단어 먼저' : '뜻 먼저',
+                ),
+              ),
+            ),
+          ),
+      ],
     );
   }
 

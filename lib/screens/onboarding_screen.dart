@@ -130,8 +130,8 @@ class _Header extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
     padding: EdgeInsets.fromLTRB(22, compact ? 8 : 14, 20, 6),
-    child: SizedBox(
-      height: compact ? 44 : 50,
+    child: ConstrainedBox(
+      constraints: BoxConstraints(minHeight: compact ? 44 : 50),
       child: Row(
         children: [
           Container(
@@ -149,22 +149,27 @@ class _Header extends StatelessWidget {
             ),
             clipBehavior: Clip.antiAlias,
             child: Image.asset(
-              'assets/icons/icon_1.png',
-              fit: BoxFit.cover,
+              AppConfig.personal
+                  ? 'assets/icons/icon_1.png'
+                  : AppConfig.logoAssetPath,
+              fit: AppConfig.personal ? BoxFit.cover : BoxFit.contain,
               filterQuality: FilterQuality.high,
             ),
           ),
           const SizedBox(width: 13),
-          const Text(
-            AppConfig.appName,
-            style: TextStyle(
-              color: _Palette.green,
-              fontSize: 20,
-              fontWeight: FontWeight.w900,
-              letterSpacing: -0.5,
+          const Expanded(
+            child: Text(
+              AppConfig.appName,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: _Palette.green,
+                fontSize: 20,
+                fontWeight: FontWeight.w900,
+                letterSpacing: -0.5,
+              ),
             ),
           ),
-          const Spacer(),
           if (showSkip)
             TextButton(
               onPressed: onSkip,

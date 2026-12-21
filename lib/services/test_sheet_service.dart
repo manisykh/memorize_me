@@ -22,6 +22,8 @@ import '../models/ai_quiz_model.dart';
 import '../models/word_model.dart';
 import '../providers/settings_provider.dart';
 import 'ai_quiz_pdf.dart';
+import 'exam_pdf_layout.dart';
+import 'exam_logo_store.dart';
 import 'sentence_completion_matcher.dart';
 
 enum PdfExportType { questionsOnly, withAnswers }
@@ -304,6 +306,13 @@ class TestSheetService {
         .toList();
   }
 
+  // AI 렌더링은 별도 isolate에서 실행되므로 이미지 바이트를 미리 읽는다.
+  Future<Uint8List?> _examLogo() async {
+    if (!AppConfig.enableCustomExamHeader) return null;
+    return await ExamLogoStore.read() ??
+        (await rootBundle.load(AppConfig.logoAssetPath)).buffer.asUint8List();
+  }
+
   Future<void> exportPdf({
     required List<Word> allWords,
     required AppSettings settings,
@@ -323,14 +332,33 @@ class TestSheetService {
     );
 
     final baseFileName = title.replaceAll(RegExp(r'[\\/:*?"<>|]'), '_');
+    final logoBytes = await _examLogo();
+    final logo = logoBytes == null ? null : pw.MemoryImage(logoBytes);
 
     if (settings.exportOption == ExportOption.both) {
       // 문제 수가 많아도 해답지는 항상 마지막 문제 다음 장에서 시작한다.
       final document = pw.Document();
-      await _generateSingleWordTestPdf(title, testData, font, boldFont, settings,
-          isAnswerSheet: false, document: document, finish: false);
-      final bytes = await _generateSingleWordTestPdf('$title - 정답', testData, font, boldFont, settings,
-          isAnswerSheet: true, document: document);
+      await _generateSingleWordTestPdf(
+        title,
+        testData,
+        font,
+        boldFont,
+        settings,
+        isAnswerSheet: false,
+        logo: logo,
+        document: document,
+        finish: false,
+      );
+      final bytes = await _generateSingleWordTestPdf(
+        '$title - 정답',
+        testData,
+        font,
+        boldFont,
+        settings,
+        isAnswerSheet: true,
+        logo: logo,
+        document: document,
+      );
       if (share || kIsWeb) {
         await _shareFile('$baseFileName.pdf', bytes, title);
       } else {
@@ -348,6 +376,7 @@ class TestSheetService {
         boldFont,
         settings,
         isAnswerSheet: isAnswerOnly,
+        logo: logo,
       );
       final fileName = '$baseFileName.pdf';
 
@@ -422,41 +451,57 @@ class TestSheetService {
     pw.Font boldFont,
     AppSettings settings, {
     required bool isAnswerSheet,
+    required pw.MemoryImage? logo,
     pw.Document? document,
     bool finish = true,
   }) async {
     final pdfDoc = document ?? pw.Document();
-    final logo = AppConfig.enableCustomExamHeader
-        ? pw.MemoryImage((await rootBundle.load(AppConfig.logoAssetPath)).buffer.asUint8List())
-        : null;
     final date = DateFormat('yyyy년 MM월 dd일').format(DateTime.now());
     final double fontSize = settings.fontSize;
 
     pdfDoc.addPage(
       pw.MultiPage(
         pageTheme: pw.PageTheme(
-          margin: const pw.EdgeInsets.all(30),
+          pageFormat: PdfPageFormat.a4,
+          margin: const pw.EdgeInsets.all(examMargin),
           theme: pw.ThemeData.withFont(base: font, bold: boldFont),
         ),
         header:
-            (context) => pw.Header(
-              child: pw.Row(
-                mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-                children: [
-                  if (logo != null) pw.Row(children: [pw.Image(logo, width: 22, height: 22), pw.Text(AppConfig.appName)]),
-                  pw.Text(
-                    docTitle,
-                    style: pw.TextStyle(
-                      fontWeight: pw.FontWeight.bold,
-                      fontSize: fontSize + 6,
-                    ),
-                  ),
-                  if (!isAnswerSheet)
-                    pw.Text(date, style: pw.TextStyle(fontSize: fontSize - 2)),
-                ],
-              ),
+            (_) => examHeader(
+              docTitle,
+              date,
+              isAnswerSheet,
+              logo,
+              logo == null ? '' : AppConfig.appName,
             ),
+        footer: examFooter,
         build: (context) {
+          if (isAnswerSheet && settings.twoColumnPdf) {
+            pw.Widget answer(int index) => pw.Row(
+              crossAxisAlignment: pw.CrossAxisAlignment.start,
+              children: [
+                pw.SizedBox(
+                  width: 26,
+                  child: pw.Text(
+                    examNumber(index + 1),
+                    style: pw.TextStyle(fontSize: fontSize, color: examAccent),
+                  ),
+                ),
+                pw.Expanded(
+                  child: pw.Text(
+                    _answerTextForDisplay(testData[index]),
+                    style: pw.TextStyle(fontSize: fontSize),
+                  ),
+                ),
+              ],
+            );
+            return examColumnPages(
+              List.generate(testData.length, answer),
+              context,
+              PdfPageFormat.a4.width - examMargin * 2,
+              PdfPageFormat.a4.height - 220,
+            );
+          }
           if (isAnswerSheet) {
             return [
               pw.TableHelper.fromTextArray(
@@ -470,7 +515,11 @@ class TestSheetService {
                 ),
                 cellStyle: pw.TextStyle(fontSize: fontSize),
                 headerDecoration: const pw.BoxDecoration(
-                  color: PdfColors.grey300,
+                  color: PdfColors.blueGrey100,
+                ),
+                cellPadding: const pw.EdgeInsets.all(6),
+                border: const pw.TableBorder(
+                  horizontalInside: pw.BorderSide(color: PdfColors.grey300),
                 ),
                 cellAlignment: pw.Alignment.centerLeft,
                 data: <List<String>>[
@@ -485,98 +534,148 @@ class TestSheetService {
               ),
             ];
           } else {
-            return [
-              pw.ListView.separated(
-                itemCount: testData.length,
-                separatorBuilder: (context, index) => pw.SizedBox(height: 8),
-                itemBuilder: (context, index) {
-                  final questionData = testData[index];
-                  final type = questionData['type'] as SelfTestType;
-                  final questionText = questionData['question'] as String;
-                  final translation = questionData['translation'] as String?;
-                  final options = _questionOptions(questionData);
-                  final hint = questionData['hint'] as String?;
+            pw.Widget question(int index) {
+              final questionData = testData[index];
+              final type = questionData['type'] as SelfTestType;
+              final questionText = questionData['question'] as String;
+              final translation = questionData['translation'] as String?;
+              final options = _questionOptions(questionData);
+              final hint = questionData['hint'] as String?;
 
-                  final questionContent =
-                      options.isNotEmpty ||
-                              type == SelfTestType.sentenceCompletion
-                          ? questionText
-                          : '$questionText  →  _________________________';
+              final needsAnswerLine =
+                  options.isEmpty && type != SelfTestType.sentenceCompletion;
 
-                  return pw.Table(
-                    columnWidths: {
-                      0: const pw.FixedColumnWidth(45),
-                      1: const pw.FlexColumnWidth(),
-                    },
+              return pw.Table(
+                columnWidths: {
+                  0: pw.FixedColumnWidth(settings.twoColumnPdf ? 26 : 45),
+                  1: const pw.FlexColumnWidth(),
+                },
+                children: [
+                  pw.TableRow(
                     children: [
-                      pw.TableRow(
+                      pw.Text(
+                        examNumber(index + 1),
+                        style: pw.TextStyle(
+                          fontSize: fontSize,
+                          color: examAccent,
+                          fontWeight: pw.FontWeight.bold,
+                        ),
+                      ),
+                      pw.Column(
+                        crossAxisAlignment: pw.CrossAxisAlignment.start,
                         children: [
-                          pw.Text(
-                            '${index + 1}.',
-                            style: pw.TextStyle(fontSize: fontSize),
-                          ),
-                          pw.Column(
-                            crossAxisAlignment: pw.CrossAxisAlignment.start,
-                            children: [
-                              pw.Text(
-                                questionContent,
-                                style: pw.TextStyle(fontSize: fontSize),
+                          if (needsAnswerLine)
+                            pw.Row(
+                              children: [
+                                pw.Expanded(
+                                  child: pw.Text(
+                                    questionText,
+                                    style: pw.TextStyle(fontSize: fontSize),
+                                  ),
+                                ),
+                                pw.SizedBox(width: 18),
+                                pw.Expanded(
+                                  child: pw.Container(
+                                    height: fontSize + 4,
+                                    decoration: const pw.BoxDecoration(
+                                      border: pw.Border(
+                                        bottom: pw.BorderSide(
+                                          color: PdfColors.blueGrey600,
+                                          width: .65,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            )
+                          else
+                            pw.Text(
+                              questionText,
+                              style: pw.TextStyle(fontSize: fontSize),
+                            ),
+                          if (options.isNotEmpty)
+                            pw.Padding(
+                              padding: const pw.EdgeInsets.only(top: 6.0),
+                              child: pw.Column(
+                                crossAxisAlignment: pw.CrossAxisAlignment.start,
+                                children:
+                                    options.asMap().entries.map((optionEntry) {
+                                      return pw.Padding(
+                                        padding: const pw.EdgeInsets.only(
+                                          bottom: 3.0,
+                                        ),
+                                        child: pw.Text(
+                                          '${_optionLabel(optionEntry.key)} ${optionEntry.value}',
+                                          style: pw.TextStyle(
+                                            fontSize: fontSize - 1,
+                                          ),
+                                        ),
+                                      );
+                                    }).toList(),
                               ),
-                              if (options.isNotEmpty)
-                                pw.Padding(
-                                  padding: const pw.EdgeInsets.only(top: 6.0),
-                                  child: pw.Column(
-                                    crossAxisAlignment:
-                                        pw.CrossAxisAlignment.start,
-                                    children:
-                                        options.asMap().entries.map((
-                                          optionEntry,
-                                        ) {
-                                          return pw.Padding(
-                                            padding: const pw.EdgeInsets.only(
-                                              bottom: 3.0,
-                                            ),
-                                            child: pw.Text(
-                                              '${_optionLabel(optionEntry.key)} ${optionEntry.value}',
-                                              style: pw.TextStyle(
-                                                fontSize: fontSize - 1,
-                                              ),
-                                            ),
-                                          );
-                                        }).toList(),
-                                  ),
+                            ),
+                          if (hint != null && hint.isNotEmpty)
+                            pw.Padding(
+                              padding: const pw.EdgeInsets.only(top: 5.0),
+                              child: pw.Text(
+                                '힌트: $hint',
+                                style: pw.TextStyle(
+                                  fontSize: fontSize - 1,
+                                  color: PdfColors.blueGrey700,
                                 ),
-                              if (hint != null && hint.isNotEmpty)
-                                pw.Padding(
-                                  padding: const pw.EdgeInsets.only(top: 5.0),
-                                  child: pw.Text(
-                                    '힌트: $hint',
-                                    style: pw.TextStyle(
-                                      fontSize: fontSize - 1,
-                                      color: PdfColors.blueGrey700,
-                                    ),
-                                  ),
+                              ),
+                            ),
+                          if (settings.includeTranslation &&
+                              translation != null &&
+                              translation.isNotEmpty)
+                            pw.Padding(
+                              padding: const pw.EdgeInsets.only(top: 4.0),
+                              child: pw.Text(
+                                '(해석: $translation)',
+                                style: pw.TextStyle(
+                                  fontSize: fontSize - 2,
+                                  color: PdfColors.grey600,
                                 ),
-                              if (settings.includeTranslation &&
-                                  translation != null &&
-                                  translation.isNotEmpty)
-                                pw.Padding(
-                                  padding: const pw.EdgeInsets.only(top: 4.0),
-                                  child: pw.Text(
-                                    '(해석: $translation)',
-                                    style: pw.TextStyle(
-                                      fontSize: fontSize - 2,
-                                      color: PdfColors.grey600,
-                                    ),
-                                  ),
-                                ),
-                            ],
-                          ),
+                              ),
+                            ),
                         ],
                       ),
                     ],
-                  );
-                },
+                  ),
+                ],
+              );
+            }
+
+            if (settings.twoColumnPdf) {
+              final header = examHeader(
+                docTitle,
+                date,
+                false,
+                logo,
+                logo == null ? '' : AppConfig.appName,
+              )..layout(
+                context,
+                pw.BoxConstraints(
+                  maxWidth: PdfPageFormat.a4.width - examMargin * 2,
+                ),
+              );
+              return examColumnPages(
+                List.generate(testData.length, question),
+                context,
+                PdfPageFormat.a4.width - examMargin * 2,
+                PdfPageFormat.a4.height -
+                    examMargin * 2 -
+                    header.box!.height -
+                    examFooterHeight,
+              );
+            }
+            return [
+              pw.ListView.separated(
+                itemCount: testData.length,
+                separatorBuilder:
+                    (_, _) => pw.Divider(height: 20, color: PdfColors.grey300),
+                itemBuilder: (_, index) => question(index),
               ),
             ];
           }
@@ -660,7 +759,9 @@ class TestSheetService {
     }
     if (settings.exportOption != ExportOption.testOnly) {
       Sheet answerSheet = excel['답안지'];
-      if (offset == 1) answerSheet.appendRow([TextCellValue(AppConfig.appName)]);
+      if (offset == 1) {
+        answerSheet.appendRow([TextCellValue(AppConfig.appName)]);
+      }
       answerSheet.appendRow([
         TextCellValue('번호'),
         TextCellValue('유형'),
@@ -706,20 +807,61 @@ class TestSheetService {
     required String title,
     required PdfExportType exportType,
     required bool share,
+    bool twoColumnPdf = false,
   }) async {
+    final files = <XFile>[];
+    await for (final file in generateAiQuizPdfFiles(
+      questions: questions,
+      title: title,
+      exportType: exportType,
+      temporary: share,
+      twoColumnPdf: twoColumnPdf,
+    )) {
+      if (kIsWeb) {
+        download(file.name, await file.readAsBytes());
+      } else {
+        files.add(file);
+      }
+    }
+    if (kIsWeb) return;
+    if (share) {
+      await shareStudyFiles(
+        files,
+        title.trim().isEmpty ? 'AI 퀴즈' : title.trim(),
+      );
+    } else {
+      await OpenFilex.open(files.first.path);
+    }
+  }
+
+  Stream<XFile> generateAiQuizPdfFiles({
+    required List<AiQuestion> questions,
+    required String title,
+    required PdfExportType exportType,
+    bool temporary = true,
+    bool twoColumnPdf = false,
+  }) async* {
     final parts = splitAiQuizPdfParts(questions);
+    final logoBytes = await _examLogo();
     final regularFont = await rootBundle.load(
       'assets/fonts/NotoSansKR-Regular.ttf',
     );
     final boldFont = await rootBundle.load('assets/fonts/NotoSansKR-Bold.ttf');
-    final parent = kIsWeb ? null :
-        share
+    final parent =
+        kIsWeb
+            ? null
+            : temporary
             ? await getTemporaryDirectory()
             : await getApplicationDocumentsDirectory();
-    final directory = parent == null ? null : await Directory(
-      p.join(parent.path, 'ai-pdf-${DateTime.now().microsecondsSinceEpoch}'),
-    ).create(recursive: true);
-    final files = <XFile>[];
+    final directory =
+        parent == null
+            ? null
+            : await Directory(
+              p.join(
+                parent.path,
+                'ai-pdf-${DateTime.now().microsecondsSinceEpoch}',
+              ),
+            ).create(recursive: true);
     final exportTitle = title.trim().isEmpty ? 'AI 퀴즈' : title.trim();
     for (var index = 0; index < parts.length; index++) {
       final partTitle =
@@ -730,6 +872,9 @@ class TestSheetService {
         generateAiQuizPdfPart,
         AiQuizPdfRequest(
           title: partTitle,
+          twoColumnPdf: twoColumnPdf,
+          logoBytes: logoBytes,
+          school: logoBytes == null ? '' : AppConfig.appName,
           part: parts[index],
           regularFont: regularFont,
           boldFont: boldFont,
@@ -737,20 +882,20 @@ class TestSheetService {
         ),
         debugLabel: 'ai-quiz-pdf',
       );
-      // Save each completed part before generating the next one, instead of
-      // retaining every merged quiz PDF (and font buffer) in memory together.
+      // 기기에서는 분할 PDF를 임시 파일에 저장해 미리 보기 중 메모리 사용을 줄인다.
       for (final generatedFile in generated) {
-        if (directory == null) { download(generatedFile.name, Uint8List.fromList(generatedFile.bytes)); continue; }
-        final file = File(p.join(directory.path, generatedFile.name));
-        await file.writeAsBytes(generatedFile.bytes);
-        files.add(XFile(file.path, mimeType: 'application/pdf'));
+        if (directory == null) {
+          yield XFile.fromData(
+            generatedFile.bytes,
+            name: generatedFile.name,
+            mimeType: 'application/pdf',
+          );
+        } else {
+          final file = File(p.join(directory.path, generatedFile.name));
+          await file.writeAsBytes(generatedFile.bytes);
+          yield XFile(file.path, mimeType: 'application/pdf');
+        }
       }
-    }
-    if (kIsWeb) return;
-    if (share || kIsWeb) {
-      await shareStudyFiles(files, exportTitle);
-    } else {
-      await OpenFilex.open(files.first.path);
     }
   }
 
@@ -877,7 +1022,11 @@ class TestSheetService {
     required String mode,
     double? fontSize,
   }) {
-    final safeTitle = _htmlEscape.convert(AppConfig.enableCustomExamHeader ? '${AppConfig.appName} · $title' : title);
+    final safeTitle = _htmlEscape.convert(
+      AppConfig.enableCustomExamHeader
+          ? '${AppConfig.appName} · $title'
+          : title,
+    );
     final safeSubtitle = _htmlEscape.convert(subtitle);
     final safeDataJson = dataJson.replaceAll('</script>', '<\\/script>');
     final htmlFontSize = (fontSize ?? 16).clamp(8, 20).toStringAsFixed(0);

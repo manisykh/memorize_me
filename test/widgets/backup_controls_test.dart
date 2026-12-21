@@ -42,6 +42,11 @@ void main() {
 
     await showSettings(true);
     expect(find.byIcon(Icons.archive_outlined), findsOneWidget);
+    final arrow = find.ancestor(
+      of: find.byIcon(CupertinoIcons.chevron_right),
+      matching: find.byType(AnimatedRotation),
+    );
+    expect(tester.widget<AnimatedRotation>(arrow).turns, 0);
     await tester.tap(find.text('단어장 백업 및 복원'));
     await tester.pumpAndSettle();
     await showSettings(false);
@@ -49,6 +54,7 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(find.text('JSON 백업 복원'), findsOneWidget);
+    expect(tester.widget<AnimatedRotation>(arrow).turns, 0.25);
     expect(find.byIcon(CupertinoIcons.archivebox), findsOneWidget);
     expect(find.byIcon(CupertinoIcons.arrow_counterclockwise), findsOneWidget);
     expect(find.byIcon(CupertinoIcons.square_arrow_up), findsOneWidget);

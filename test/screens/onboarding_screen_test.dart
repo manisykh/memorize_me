@@ -1,8 +1,24 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:memorize_app/config/app_config.dart';
 import 'package:memorize_app/screens/onboarding_screen.dart';
 
 void main() {
+  testWidgets('좁은 화면에서도 앱 이름과 건너뛰기가 헤더 안에 들어간다', (tester) async {
+    tester.view.physicalSize = const Size(320, 700);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      MaterialApp(home: OnboardingScreen(onFinished: () {})),
+    );
+    expect(tester.takeException(), isNull);
+    expect(
+      tester.getRect(find.text(AppConfig.appName)).right,
+      lessThan(tester.getRect(find.text('건너뛰기')).left),
+    );
+  });
+
   Future<void> setPhoneSize(WidgetTester tester) async {
     tester.view.physicalSize = const Size(430, 920);
     tester.view.devicePixelRatio = 1;
